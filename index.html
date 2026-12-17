@@ -1,0 +1,1808 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Brizleo Web</title>
+<meta name="claude:search" content="Brizleo Web is a chess helper page: share a browser tab or window that shows a chessboard, draw a box around the board, and it reads the position and shows the best move from Stockfish on a mini board with an eval bar and the opening name. Dark seasonal themes, a pop-out floating board and settings for think time, top three moves and imperfect suggestions.">
+<link rel="icon" id="fav" href="img/icon_classic.png">
+<style>
+:root{color-scheme:dark;--bg:#000;--card:#111113;--card-hi:#1a1a1e;--border:#25252b;--field:#1c1c20;--track:#2e2e35;--tab-on:#2d2d34;--text:#f4f4f5;--muted:#8e8e98;--dim:#55555e;--accent:#1cada6;--accent-hi:#27c3bb;--accent-lo:#15908a;--amber:#f5a524;--red:#ef5350;--arrow:#19c45c;--btn-fg:#fff;
+--head:"Bahnschrift","Segoe UI Variable Display","Segoe UI",system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 "Segoe UI",system-ui,-apple-system,sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+a{color:var(--accent-hi)}
+:focus-visible{outline:2px solid var(--accent-hi);outline-offset:2px}
+.btn{height:44px;padding:0 16px;border-radius:11px;border:1px solid var(--border);background:var(--field);cursor:pointer;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}
+.btn:hover{background:var(--card-hi)}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.primary{background:linear-gradient(var(--accent-hi),var(--accent));border-color:transparent;color:var(--btn-fg);box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}
+.btn.primary:hover{background:var(--accent-hi)}
+.btn.stop{background:var(--card-hi);border-color:var(--accent-lo)}
+.btn.icon{width:44px;padding:0;font-size:19px;font-family:"Segoe UI Symbol",sans-serif}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body class="gated">
+
+<style>
+.gate{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:var(--bg);transition:opacity .35s,visibility .35s}
+.gate.gone{opacity:0;visibility:hidden}
+body.gated{overflow:hidden}
+.gate button{font:600 clamp(28px,5vw,40px)/1 var(--head);color:var(--btn-fg);padding:22px 52px;border:0;border-radius:999px;cursor:pointer;
+  background:linear-gradient(var(--accent-hi),var(--accent));box-shadow:0 0 0 1px rgba(255,255,255,.08) inset,0 14px 40px color-mix(in srgb,var(--accent) 35%,transparent);transition:transform .15s,box-shadow .15s}
+.gate button:hover{transform:translateY(-2px);box-shadow:0 0 0 1px rgba(255,255,255,.12) inset,0 18px 50px color-mix(in srgb,var(--accent) 50%,transparent)}
+.gate button:active{transform:translateY(0)}
+</style>
+<div class="gate" id="gate"><button id="go">Chess?</button></div>
+
+<style>
+.top{position:relative;overflow:hidden;height:106px;background:var(--bg);border-bottom:1px solid var(--border)}
+.top img{display:block;width:100%}
+.top .hb{position:absolute;inset:0;background-repeat:repeat-x;background-position:center bottom}
+.top .blink{animation:blink 1.4s steps(1) infinite}
+.top .b1{animation-delay:-.7s}
+@keyframes blink{50%{opacity:0}}
+.top .s{position:absolute;display:block}
+.top .s>img{position:absolute;left:0;bottom:0}
+.top .bn{position:absolute;left:50%;translate:-50% 0}
+.top .bob,.top .spd{animation:bob var(--p) ease-in-out infinite alternate}
+@keyframes bob{from{translate:0 calc(var(--a) * -1)}to{translate:0 var(--a)}}
+.top .hop{animation:hop var(--p) infinite}
+@keyframes hop{0%,100%{translate:0 0;animation-timing-function:ease-out}50%{translate:0 calc(var(--a) * -1);animation-timing-function:ease-in}}
+.top .flk .f2,.top .swy .f2{animation:dim 2.6s infinite;animation-delay:var(--fd,0s)}
+.top .flk img:first-child,.top .swy img:first-of-type{opacity:1}
+@keyframes dim{0%,40%,47%,78%,83%,100%{opacity:0}43%,80%{opacity:1}}
+.top .spd i,.top .swy i{position:absolute;left:50%;width:1px;background:rgba(220,220,235,.55)}
+.top .spd i{top:-80px;bottom:60%}
+.top .swy{transform-origin:50% 0;animation:sway var(--p) ease-in-out infinite alternate}
+.top .swy i{top:0;width:1.5px;background:#d4a017}
+@keyframes sway{from{rotate:calc(var(--deg) * -1)}to{rotate:var(--deg)}}
+.top .fly{position:absolute;left:0;animation:fly var(--d) linear infinite}
+.top .fly.rev{animation-direction:reverse}
+@keyframes fly{from{left:calc(var(--w) * -1)}to{left:100%}}
+.top .wob{display:block;position:relative;animation:bob var(--p) ease-in-out infinite alternate}
+.top .wob img{animation:flap .26s steps(1) infinite}
+.top .wob .f2{position:absolute;inset:0;animation-delay:-.13s}
+@keyframes flap{50%{opacity:0}}
+.top .rise{position:absolute;top:0;animation:rise var(--d) linear infinite}
+.top .rise img{width:100%}
+@keyframes rise{0%{translate:0 var(--H)}25%{translate:var(--a) calc(var(--H) * .72)}50%{translate:0 calc(var(--H) * .45)}75%{translate:calc(var(--a) * -1) calc(var(--H) * .2)}100%{translate:0 calc(var(--h) * -1)}}
+</style>
+<header class="top" id="hdr" aria-label="Brizleo"></header>
+
+<style>
+.app{max-width:1240px;margin:0 auto;padding:20px clamp(16px,3vw,32px) 28px;display:grid;grid-template-columns:minmax(0,1fr) 390px;gap:22px;align-items:start}
+@media (max-width:920px){.app{grid-template-columns:minmax(0,1fr)}main.app>.side{display:contents}#cardHome,.ctl,.status{order:-1}}
+.panel{background:var(--card);border:1px solid var(--border);border-radius:16px}
+.stage{padding:14px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.steps{display:flex;gap:6px;margin-left:auto;flex-wrap:wrap}
+.step{font-size:13px;padding:5px 10px;border-radius:99px;background:var(--field);color:var(--muted);border:1px solid var(--border)}
+.step.on{color:var(--text);border-color:var(--accent)}
+.step.done{color:var(--accent-hi)}
+.view{position:relative;border-radius:12px;overflow:hidden;background:var(--bg);border:1px solid var(--border)}
+.view video{display:block;width:100%;height:auto;max-height:72vh;object-fit:contain;background:#000}
+.view canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.view.pick canvas{cursor:crosshair}
+.hint{position:absolute;left:12px;top:12px;background:rgba(0,0,0,.72);color:#fff;padding:6px 12px;border-radius:99px;font-size:14px;pointer-events:none}
+.empty{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:center;padding:clamp(20px,4vw,44px)}
+@media (max-width:700px){.empty{grid-template-columns:minmax(0,1fr)}}
+.empty h1{font:600 clamp(30px,4vw,44px)/1.05 var(--head);margin:0 0 12px}
+.empty p{color:var(--muted);margin:0 0 18px;max-width:46ch}
+.empty ol{margin:0 0 22px;padding-left:20px;color:var(--text)}
+.empty li{margin:4px 0}
+.empty .btn{height:52px;font-size:17px;padding:0 26px}
+.demo{aspect-ratio:1;width:100%;max-width:360px;justify-self:center;border-radius:12px;box-shadow:0 18px 50px rgba(0,0,0,.55)}
+.note{color:var(--muted);font-size:13px;margin-top:10px}
+</style>
+<main class="app">
+<section class="panel stage" aria-label="Your shared screen">
+  <div class="bar">
+    <button class="btn" id="share" hidden>Stop sharing</button>
+    <button class="btn" id="select" hidden>Select board</button>
+    <button class="btn" id="calib" hidden>Calibrate</button>
+    <div class="steps" id="steps"></div>
+  </div>
+  <div class="view" id="view" hidden>
+    <video id="vid" muted playsinline></video>
+    <canvas id="ov"></canvas>
+    <div class="hint" id="hint" hidden></div>
+  </div>
+  <div class="empty" id="empty">
+    <div>
+      <h1>Your best move, read off the board</h1>
+      <p>Brizleo watches a tab or window you share, follows the game and shows Stockfish's move. Nothing is sent anywhere: the board reading and the engine both run in this page.</p>
+      <ol>
+        <li>Share the tab or window with your chess game.</li>
+        <li>Drag a box around the board.</li>
+        <li>Show the starting position and click Calibrate.</li>
+        <li>Press Start and play.</li>
+      </ol>
+      <button class="btn primary" id="share2">Share your chess tab</button>
+      <div class="note" id="support"></div>
+    </div>
+    <canvas class="demo" id="demo" width="720" height="720" aria-label="Example board with the suggested move"></canvas>
+  </div>
+  <div class="note">Tip: keep Brizleo in its own window next to your game, or use Pop out so the move stays on top.</div>
+</section>
+
+<style>
+.side{display:grid;gap:14px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:14px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;position:relative;overflow:hidden}
+.card::before{content:"";position:absolute;inset:-40% -30% auto auto;width:70%;height:90%;background:radial-gradient(closest-side,color-mix(in srgb,var(--accent) 22%,transparent),transparent);pointer-events:none}
+.cb{display:flex;gap:8px}
+.ev{width:9px;border-radius:9px;background:var(--track);position:relative;overflow:hidden}
+.ev i{position:absolute;left:0;right:0;bottom:0;height:50%;background:var(--dim);border-radius:9px;transition:height .4s}
+.ev::after{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:var(--bg);opacity:.6}
+#mini{width:190px;height:190px;border-radius:8px;box-shadow:0 8px 20px rgba(0,0,0,.45)}
+.ct{display:flex;flex-direction:column;position:relative}
+.cap{font-size:13px;color:var(--muted);font-weight:600}
+.mv{display:flex;align-items:baseline;gap:6px;font:600 42px/1.1 var(--head);color:var(--accent-hi);margin:2px 0}
+.mv .g{font:34px/1 "Segoe UI Symbol","Noto Sans Symbols 2",sans-serif}
+.mv.idle{color:var(--dim)}
+.evt{font:600 21px/1.2 var(--head)}
+.sub{color:var(--muted);font-size:14px;margin-top:4px}
+.alt{color:var(--muted);font-size:13px;margin-top:6px}
+.alt b{color:var(--text);font-weight:600}
+.cf{grid-column:1/-1;display:flex;align-items:center;gap:10px;justify-content:space-between;position:relative}
+.op{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.op.dim{color:var(--dim);font-weight:400}
+.pill{display:inline-flex;align-items:center;gap:7px;padding:3px 11px;border-radius:99px;background:color-mix(in srgb,var(--bg) 55%,var(--card));font-size:13px;font-weight:600;flex:none}
+.pill i{width:8px;height:8px;border-radius:50%;background:var(--amber)}
+.pill.live i{background:var(--accent);animation:pulse 1.3s infinite}
+@keyframes pulse{50%{opacity:.3}}
+@media (max-width:440px){.card{grid-template-columns:minmax(0,1fr)}#mini{width:min(70vw,240px);height:min(70vw,240px)}}
+body.pip{padding:10px;overflow:hidden}
+body.pip .card{grid-template-columns:minmax(0,1fr);border-radius:14px}
+body.pip #mini{width:min(calc(100vw - 60px),300px);height:min(calc(100vw - 60px),300px)}
+body.pip .alt{display:none}
+.ctl{display:flex;gap:8px}
+.ctl .grow{flex:1;height:50px;font-size:17px}
+.ctl .icon{height:50px;width:50px}
+.status{font-size:14px;color:var(--muted);min-height:42px}
+.status.err{color:var(--red)}
+.set{padding:16px;display:grid;gap:12px}
+.set h2{font:600 17px/1.2 var(--head);margin:0}
+.tg{display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;min-height:32px}
+.tg input{appearance:none;width:42px;height:24px;border-radius:24px;background:var(--track);position:relative;cursor:pointer;flex:none;margin:0;transition:background .2s}
+.tg input::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .2s}
+.tg input:checked{background:var(--accent)}
+.tg input:checked::after{transform:translateX(18px)}
+.rg{display:grid;gap:2px}
+.rg label{display:flex;justify-content:space-between;font-size:14px}
+.rg label b{color:var(--accent-hi)}
+.rg input{width:100%;accent-color:var(--accent);height:28px}
+.small{font-size:13px;color:var(--muted);margin:0}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 12px;border-radius:99px;border:1px solid var(--border);background:var(--field);cursor:pointer;font-size:14px}
+.chip i{width:10px;height:10px;border-radius:50%}
+.chip[aria-pressed=true]{border-color:var(--accent);background:var(--card-hi)}
+hr{border:0;border-top:1px solid var(--border);margin:2px 0}
+.engs{display:grid;gap:6px}
+.eng{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:44px;padding:8px 12px;border-radius:11px;border:1px solid var(--border);background:var(--field);cursor:pointer;text-align:left}
+.eng span{color:var(--muted);font-size:13px;text-align:right}
+.eng[aria-pressed=true]{border-color:var(--accent);background:var(--card-hi)}
+.eng[aria-pressed=true] b::before{content:"✓ ";color:var(--accent-hi)}
+#refresh,#addeng{height:38px}
+.engrow{display:flex;gap:6px}
+.engrow .eng{flex:1}
+.engx{width:44px;border-radius:11px;border:1px solid var(--border);background:var(--field);cursor:pointer;color:var(--muted)}
+.engx:hover{color:var(--red)}
+</style>
+<aside class="side" aria-label="Best move">
+  <div id="cardHome">
+    <div class="card" id="card">
+      <div class="cb"><div class="ev" aria-hidden="true"><i id="evfill"></i></div><canvas id="mini" width="380" height="380" aria-label="Mini board with the suggested move"></canvas></div>
+      <div class="ct">
+        <div class="cap" id="cap">Best move</div>
+        <div class="mv idle"><span class="g" id="glyph"></span><span id="move">—</span></div>
+        <div class="evt" id="evt"></div>
+        <div class="sub" id="sub">Share your chess tab to begin</div>
+        <div class="alt" id="alt"></div>
+      </div>
+      <div class="cf"><span class="op dim" id="open">No opening yet</span><span class="pill" id="pill"><i></i><span id="pilltx">Setup</span></span></div>
+    </div>
+  </div>
+  <div class="ctl">
+    <button class="btn primary grow" id="start">▶&nbsp; Start</button>
+    <button class="btn icon" id="read" title="Read board: read the whole board now (R)">⟳</button>
+    <button class="btn icon" id="swap" title="Swap turn: flip whose move it is">⇄</button>
+    <button class="btn" id="pop" title="Show the best-move card in a small window that stays on top">Pop out</button>
+  </div>
+  <div class="status" id="status" role="status" aria-live="polite">Loading…</div>
+
+  <div class="panel set">
+    <h2>Suggestions</h2>
+    <label class="tg"><span>Draw arrows</span><input type="checkbox" id="o-arrow"></label>
+    <label class="tg"><span>Show top 3 moves</span><input type="checkbox" id="o-top3"></label>
+    <label class="tg"><span>Also show the opponent's best move</span><input type="checkbox" id="o-both"></label>
+    <div class="rg"><label for="o-think">Think time <b id="v-think"></b></label><input type="range" id="o-think" min="0.2" max="5" step="0.1"></div>
+    <hr>
+    <label class="tg"><span>Imperfect mode</span><input type="checkbox" id="o-imp"></label>
+    <div class="rg"><label for="o-int">Intensity <b id="v-int"></b></label><input type="range" id="o-int" min="0" max="100" step="5"></div>
+    <p class="small">Imperfect mode sometimes suggests a weaker move. Higher intensity means more often and bigger mistakes. It never gives away a forced mate.</p>
+    <hr>
+    <h2>Engine</h2>
+    <div class="engs" id="engines"></div>
+    <p class="small" id="engmore"></p>
+    <div class="ctl"><button class="btn" id="addeng">Add engine file</button><button class="btn" id="refresh" hidden>Refresh engine list</button></div>
+    <input type="file" id="engfile" accept=".js,text/javascript,application/javascript" hidden>
+    <p class="small" id="engine">Engine: loading…</p>
+    <hr>
+    <h2>Theme</h2>
+    <div class="chips" id="themes"></div>
+    <p class="small" id="season"></p>
+  </div>
+</aside>
+</main>
+
+<style>
+.foot{max-width:1240px;margin:0 auto;padding:0 clamp(16px,3vw,32px) 28px;color:var(--muted);font-size:13px;display:flex;flex-wrap:wrap;gap:6px 18px;justify-content:space-between}
+</style>
+<footer class="foot">
+  <span>Use Brizleo against bots or to study. Chess sites ban engine help in games against people.</span>
+  <span>Brizleo Web · Discord: <a href="https://discord.com/invite/b5c7jwnabk" target="_blank" rel="noopener">dsc.gg/b5c7jwnabk</a> · Stockfish (GPL) runs in your browser</span>
+</footer>
+
+<script type="text/plain" id="book">A00	Polish Opening	1. b4
+A00	Grob Opening	1. g4
+A00	Hungarian Opening	1. g3
+A00	Van't Kruijs Opening	1. e3
+A01	Nimzo-Larsen Attack	1. b3
+A02	Bird Opening	1. f4
+A02	Bird Opening: From's Gambit	1. f4 e5
+A04	Zukertort Opening	1. Nf3
+A07	King's Indian Attack	1. Nf3 d5 2. g3
+A10	English Opening	1. c4
+A20	English Opening: King's English Variation	1. c4 e5
+A30	English Opening: Symmetrical Variation	1. c4 c5
+A40	Queen's Pawn Game	1. d4
+A40	Englund Gambit	1. d4 e5
+A43	Benoni Defense: Old Benoni	1. d4 c5
+A45	Indian Defense	1. d4 Nf6
+A45	Trompowsky Attack	1. d4 Nf6 2. Bg5
+A51	Budapest Defense	1. d4 Nf6 2. c4 e5
+A56	Benoni Defense	1. d4 Nf6 2. c4 c5
+A57	Benko Gambit	1. d4 Nf6 2. c4 c5 3. d5 b5
+A60	Benoni Defense: Modern Variation	1. d4 Nf6 2. c4 c5 3. d5 e6
+A80	Dutch Defense	1. d4 f5
+B00	King's Pawn Game	1. e4
+B00	Nimzowitsch Defense	1. e4 Nc6
+B00	Owen Defense	1. e4 b6
+B01	Scandinavian Defense	1. e4 d5
+B01	Scandinavian Defense: Main Line	1. e4 d5 2. exd5 Qxd5 3. Nc3 Qa5
+B01	Scandinavian Defense: Modern Variation	1. e4 d5 2. exd5 Nf6
+B02	Alekhine Defense	1. e4 Nf6
+B06	Modern Defense	1. e4 g6
+B07	Pirc Defense	1. e4 d6 2. d4 Nf6 3. Nc3 g6
+B10	Caro-Kann Defense	1. e4 c6
+B12	Caro-Kann Defense: Advance Variation	1. e4 c6 2. d4 d5 3. e5
+B13	Caro-Kann Defense: Exchange Variation	1. e4 c6 2. d4 d5 3. exd5 cxd5
+B18	Caro-Kann Defense: Classical Variation	1. e4 c6 2. d4 d5 3. Nc3 dxe4 4. Nxe4 Bf5
+B20	Sicilian Defense	1. e4 c5
+B21	Sicilian Defense: Smith-Morra Gambit	1. e4 c5 2. d4 cxd4 3. c3
+B22	Sicilian Defense: Alapin Variation	1. e4 c5 2. c3
+B23	Sicilian Defense: Closed	1. e4 c5 2. Nc3
+B30	Sicilian Defense: Old Sicilian	1. e4 c5 2. Nf3 Nc6
+B30	Sicilian Defense: Rossolimo Variation	1. e4 c5 2. Nf3 Nc6 3. Bb5
+B33	Sicilian Defense: Sveshnikov Variation	1. e4 c5 2. Nf3 Nc6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 e5
+B35	Sicilian Defense: Accelerated Dragon	1. e4 c5 2. Nf3 Nc6 3. d4 cxd4 4. Nxd4 g6
+B40	Sicilian Defense: French Variation	1. e4 c5 2. Nf3 e6
+B44	Sicilian Defense: Taimanov Variation	1. e4 c5 2. Nf3 e6 3. d4 cxd4 4. Nxd4 Nc6
+B50	Sicilian Defense: Modern Variations	1. e4 c5 2. Nf3 d6
+B54	Sicilian Defense: Open	1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4
+B70	Sicilian Defense: Dragon Variation	1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 g6
+B80	Sicilian Defense: Scheveningen Variation	1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 e6
+B90	Sicilian Defense: Najdorf Variation	1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 a6
+C00	French Defense	1. e4 e6
+C01	French Defense: Exchange Variation	1. e4 e6 2. d4 d5 3. exd5
+C02	French Defense: Advance Variation	1. e4 e6 2. d4 d5 3. e5
+C03	French Defense: Tarrasch Variation	1. e4 e6 2. d4 d5 3. Nd2
+C11	French Defense: Classical Variation	1. e4 e6 2. d4 d5 3. Nc3 Nf6
+C15	French Defense: Winawer Variation	1. e4 e6 2. d4 d5 3. Nc3 Bb4
+C20	King's Pawn Game	1. e4 e5
+C22	Center Game	1. e4 e5 2. d4 exd4 3. Qxd4
+C23	Bishop's Opening	1. e4 e5 2. Bc4
+C25	Vienna Game	1. e4 e5 2. Nc3
+C30	King's Gambit	1. e4 e5 2. f4
+C33	King's Gambit Accepted	1. e4 e5 2. f4 exf4
+C40	King's Knight Opening	1. e4 e5 2. Nf3
+C40	Elephant Gambit	1. e4 e5 2. Nf3 d5
+C40	Latvian Gambit	1. e4 e5 2. Nf3 f5
+C41	Philidor Defense	1. e4 e5 2. Nf3 d6
+C42	Petrov's Defense	1. e4 e5 2. Nf3 Nf6
+C42	Russian Game: Stafford Gambit	1. e4 e5 2. Nf3 Nf6 3. Nxe5 Nc6
+C44	King's Knight Opening: Normal Variation	1. e4 e5 2. Nf3 Nc6
+C44	Ponziani Opening	1. e4 e5 2. Nf3 Nc6 3. c3
+C44	Scotch Gambit	1. e4 e5 2. Nf3 Nc6 3. d4 exd4 4. Bc4
+C45	Scotch Game	1. e4 e5 2. Nf3 Nc6 3. d4
+C46	Four Knights Game	1. e4 e5 2. Nf3 Nc6 3. Nc3 Nf6
+C47	Four Knights Game: Halloween Gambit	1. e4 e5 2. Nf3 Nc6 3. Nc3 Nf6 4. Nxe5
+C50	Italian Game	1. e4 e5 2. Nf3 Nc6 3. Bc4
+C50	Italian Game: Giuoco Piano	1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5
+C51	Italian Game: Evans Gambit	1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. b4
+C55	Italian Game: Two Knights Defense	1. e4 e5 2. Nf3 Nc6 3. Bc4 Nf6
+C57	Italian Game: Two Knights Defense, Fried Liver Attack	1. e4 e5 2. Nf3 Nc6 3. Bc4 Nf6 4. Ng5 d5 5. exd5 Nxd5 6. Nxf7
+C57	Italian Game: Two Knights Defense, Traxler Counterattack	1. e4 e5 2. Nf3 Nc6 3. Bc4 Nf6 4. Ng5 Bc5
+C60	Ruy Lopez	1. e4 e5 2. Nf3 Nc6 3. Bb5
+C65	Ruy Lopez: Berlin Defense	1. e4 e5 2. Nf3 Nc6 3. Bb5 Nf6
+C68	Ruy Lopez: Exchange Variation	1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Bxc6
+C70	Ruy Lopez: Morphy Defense	1. e4 e5 2. Nf3 Nc6 3. Bb5 a6
+C84	Ruy Lopez: Closed	1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7
+C89	Ruy Lopez: Marshall Attack	1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 6. Re1 b5 7. Bb3 O-O 8. c3 d5
+D00	Queen's Pawn Game: Accelerated London System	1. d4 d5 2. Bf4
+D00	Blackmar-Diemer Gambit	1. d4 d5 2. e4 dxe4 3. Nc3
+D00	Queen's Pawn Game: Jobava London System	1. d4 d5 2. Nc3 Nf6 3. Bf4
+D02	Queen's Pawn Game: London System	1. d4 d5 2. Nf3 Nf6 3. Bf4
+D05	Queen's Pawn Game: Colle System	1. d4 d5 2. Nf3 Nf6 3. e3 e6 4. Bd3
+D06	Queen's Gambit	1. d4 d5 2. c4
+D07	Queen's Gambit Declined: Chigorin Defense	1. d4 d5 2. c4 Nc6
+D08	Queen's Gambit Declined: Albin Countergambit	1. d4 d5 2. c4 e5
+D10	Slav Defense	1. d4 d5 2. c4 c6
+D20	Queen's Gambit Accepted	1. d4 d5 2. c4 dxc4
+D30	Queen's Gambit Declined	1. d4 d5 2. c4 e6
+D35	Queen's Gambit Declined: Exchange Variation	1. d4 d5 2. c4 e6 3. Nc3 Nf6 4. cxd5 exd5
+D43	Semi-Slav Defense	1. d4 d5 2. c4 c6 3. Nf3 Nf6 4. Nc3 e6
+D80	Grünfeld Defense	1. d4 Nf6 2. c4 g6 3. Nc3 d5
+E00	Catalan Opening	1. d4 Nf6 2. c4 e6 3. g3
+E11	Bogo-Indian Defense	1. d4 Nf6 2. c4 e6 3. Nf3 Bb4+
+E12	Queen's Indian Defense	1. d4 Nf6 2. c4 e6 3. Nf3 b6
+E20	Nimzo-Indian Defense	1. d4 Nf6 2. c4 e6 3. Nc3 Bb4
+E60	King's Indian Defense	1. d4 Nf6 2. c4 g6
+E90	King's Indian Defense: Normal Variation	1. d4 Nf6 2. c4 g6 3. Nc3 Bg7 4. e4 d6 5. Nf3
+</script>
+<script>// ----------------------------------------------------------------- rules --
+// Small, complete chess rules: legal moves, SAN, check/mate/draw. Squares are
+// 0..63 with a1 = 0, h8 = 63; pieces are FEN letters (upper case = white).
+const FILES = "abcdefgh";
+const START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+const sqName = s => FILES[s & 7] + ((s >> 3) + 1);
+const sqIndex = n => FILES.indexOf(n[0]) + 8 * (+n[1] - 1);
+const isW = p => p === p.toUpperCase();
+const KN = [[1, 2], [2, 1], [2, -1], [1, -2], [-1, -2], [-2, -1], [-2, 1], [-1, 2]];
+const KG = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
+const DIAG = [[1, 1], [1, -1], [-1, 1], [-1, -1]], ORTH = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+
+class Game {
+  constructor(fen = START_FEN) {
+    this.stack = [];
+    this.history = [];
+    this.keys = [];
+    if (!this.load(fen)) throw new Error("Bad FEN: " + fen);
+    this.fromStart = fen.split(" ")[0] === START_FEN.split(" ")[0];
+  }
+  load(fen) {
+    const [place, turn = "w", cast = "-", ep = "-", half = "0", full = "1"] = fen.trim().split(/\s+/);
+    const rows = place.split("/");
+    if (rows.length !== 8) return false;
+    const b = new Array(64).fill(null);
+    for (let i = 0; i < 8; i++) {
+      let f = 0;
+      for (const ch of rows[i]) {
+        if (/[1-8]/.test(ch)) f += +ch;
+        else if (/[prnbqkPRNBQK]/.test(ch) && f < 8) b[(7 - i) * 8 + f++] = ch;
+        else return false;
+      }
+      if (f !== 8) return false;
+    }
+    if (!/^[wb]$/.test(turn) || !/^(-|K?Q?k?q?)$/.test(cast) || !cast) return false;
+    this.b = b; this.turn = turn; this.castle = cast === "-" ? "" : cast;
+    this.ep = ep === "-" ? -1 : sqIndex(ep); this.half = +half || 0; this.full = +full || 1;
+    this.keys = [this.key()];
+    return true;
+  }
+  fen() {
+    const rows = [];
+    for (let r = 7; r >= 0; r--) {
+      let s = "", e = 0;
+      for (let f = 0; f < 8; f++) {
+        const p = this.b[r * 8 + f];
+        if (!p) e++; else { if (e) { s += e; e = 0; } s += p; }
+      }
+      rows.push(s + (e || ""));
+    }
+    return `${rows.join("/")} ${this.turn} ${this.castle || "-"} ${this.ep < 0 ? "-" : sqName(this.ep)} ${this.half} ${this.full}`;
+  }
+  key() { return this.fen().split(" ").slice(0, 4).join(" "); }
+  king(white) { return this.b.indexOf(white ? "K" : "k"); }
+
+  attacked(s, byWhite) {
+    const b = this.b, f0 = s & 7, r0 = s >> 3;
+    const at = (f, r) => (f >= 0 && f < 8 && r >= 0 && r < 8) ? b[r * 8 + f] : undefined;
+    const own = p => p && isW(p) === byWhite;
+    const pr = byWhite ? r0 - 1 : r0 + 1, pawn = byWhite ? "P" : "p";
+    if (at(f0 - 1, pr) === pawn || at(f0 + 1, pr) === pawn) return true;
+    for (const [df, dr] of KN) { const p = at(f0 + df, r0 + dr); if (own(p) && p.toLowerCase() === "n") return true; }
+    for (const [df, dr] of KG) { const p = at(f0 + df, r0 + dr); if (own(p) && p.toLowerCase() === "k") return true; }
+    for (const [dirs, kinds] of [[DIAG, "bq"], [ORTH, "rq"]])
+      for (const [df, dr] of dirs) {
+        let f = f0 + df, r = r0 + dr;
+        while (f >= 0 && f < 8 && r >= 0 && r < 8) {
+          const p = b[r * 8 + f];
+          if (p) { if (own(p) && kinds.includes(p.toLowerCase())) return true; break; }
+          f += df; r += dr;
+        }
+      }
+    return false;
+  }
+  inCheck(white = this.turn === "w") { const k = this.king(white); return k >= 0 && this.attacked(k, !white); }
+
+  pseudo() {
+    const b = this.b, w = this.turn === "w", out = [];
+    const add = (from, to, flag = "") => {
+      const p = b[from];
+      if (p.toLowerCase() === "p" && (to >> 3 === 7 || to >> 3 === 0))
+        for (const q of "qrbn") out.push({ from, to, promotion: q, flag });
+      else out.push({ from, to, flag });
+    };
+    for (let s = 0; s < 64; s++) {
+      const p = b[s];
+      if (!p || isW(p) !== w) continue;
+      const f0 = s & 7, r0 = s >> 3, t = p.toLowerCase();
+      const enemy = q => q && isW(q) !== w;
+      if (t === "p") {
+        const dir = w ? 1 : -1, r1 = r0 + dir;
+        if (r1 >= 0 && r1 < 8 && !b[r1 * 8 + f0]) {
+          add(s, r1 * 8 + f0);
+          const r2 = r0 + 2 * dir;
+          if ((w ? r0 === 1 : r0 === 6) && !b[r2 * 8 + f0]) add(s, r2 * 8 + f0, "double");
+        }
+        for (const df of [-1, 1]) {
+          const f = f0 + df;
+          if (f < 0 || f > 7 || r1 < 0 || r1 > 7) continue;
+          const to = r1 * 8 + f;
+          if (enemy(b[to])) add(s, to);
+          else if (to === this.ep) add(s, to, "ep");
+        }
+      } else if (t === "n" || t === "k") {
+        for (const [df, dr] of t === "n" ? KN : KG) {
+          const f = f0 + df, r = r0 + dr;
+          if (f < 0 || f > 7 || r < 0 || r > 7) continue;
+          const to = r * 8 + f;
+          if (!b[to] || enemy(b[to])) add(s, to);
+        }
+        if (t === "k") {
+          const home = w ? 4 : 60;
+          if (s === home && !this.attacked(s, !w)) {
+            const rook = w ? "R" : "r";
+            if (this.castle.includes(w ? "K" : "k") && b[s + 3] === rook && !b[s + 1] && !b[s + 2] &&
+                !this.attacked(s + 1, !w) && !this.attacked(s + 2, !w)) add(s, s + 2, "castle");
+            if (this.castle.includes(w ? "Q" : "q") && b[s - 4] === rook && !b[s - 1] && !b[s - 2] && !b[s - 3] &&
+                !this.attacked(s - 1, !w) && !this.attacked(s - 2, !w)) add(s, s - 2, "castle");
+          }
+        }
+      } else {
+        const dirs = t === "b" ? DIAG : t === "r" ? ORTH : DIAG.concat(ORTH);
+        for (const [df, dr] of dirs) {
+          let f = f0 + df, r = r0 + dr;
+          while (f >= 0 && f < 8 && r >= 0 && r < 8) {
+            const to = r * 8 + f;
+            if (b[to]) { if (enemy(b[to])) add(s, to); break; }
+            add(s, to);
+            f += df; r += dr;
+          }
+        }
+      }
+    }
+    return out;
+  }
+  push(m) {                     // no legality check; use legal() moves
+    const b = this.b;
+    this.stack.push([b.slice(), this.turn, this.castle, this.ep, this.half, this.full]);
+    const p = b[m.from], w = isW(p), cap = b[m.to];
+    b[m.to] = m.promotion ? (w ? m.promotion.toUpperCase() : m.promotion) : p;
+    b[m.from] = null;
+    if (m.flag === "ep") b[m.to + (w ? -8 : 8)] = null;
+    if (m.flag === "castle") {
+      if (m.to > m.from) { b[m.from + 1] = b[m.from + 3]; b[m.from + 3] = null; }
+      else { b[m.from - 1] = b[m.from - 4]; b[m.from - 4] = null; }
+    }
+    const drop = { 4: "KQ", 60: "kq", 0: "Q", 7: "K", 56: "q", 63: "k" };
+    for (const s of [m.from, m.to]) if (drop[s]) this.castle = this.castle.replace(new RegExp(`[${drop[s]}]`, "g"), "");
+    this.ep = m.flag === "double" ? (m.from + m.to) / 2 : -1;
+    this.half = (p.toLowerCase() === "p" || cap || m.flag === "ep") ? 0 : this.half + 1;
+    if (!w) this.full++;
+    this.turn = w ? "b" : "w";
+  }
+  pop() {
+    const st = this.stack.pop();
+    if (!st) return;
+    [this.b, this.turn, this.castle, this.ep, this.half, this.full] = st;
+  }
+  legal() {
+    const w = this.turn === "w", out = [];
+    for (const m of this.pseudo()) {
+      this.push(m);
+      if (!this.inCheck(w)) out.push(m);
+      this.pop();
+    }
+    return out;
+  }
+  san(m, legal = this.legal()) {
+    const p = this.b[m.from], t = p.toLowerCase();
+    let s;
+    if (m.flag === "castle") s = m.to > m.from ? "O-O" : "O-O-O";
+    else {
+      const capture = !!this.b[m.to] || m.flag === "ep";
+      if (t === "p") s = (capture ? FILES[m.from & 7] + "x" : "") + sqName(m.to) + (m.promotion ? "=" + m.promotion.toUpperCase() : "");
+      else {
+        const rivals = legal.filter(o => o.to === m.to && o.from !== m.from && this.b[o.from] === p);
+        let dis = "";
+        if (rivals.length) {
+          if (!rivals.some(o => (o.from & 7) === (m.from & 7))) dis = FILES[m.from & 7];
+          else if (!rivals.some(o => (o.from >> 3) === (m.from >> 3))) dis = String((m.from >> 3) + 1);
+          else dis = sqName(m.from);
+        }
+        s = t.toUpperCase() + dis + (capture ? "x" : "") + sqName(m.to);
+      }
+    }
+    this.push(m);
+    if (this.inCheck()) s += this.legal().length ? "+" : "#";
+    this.pop();
+    return s;
+  }
+  // m: {from, to, promotion} with square names or indexes; returns the move with san, or null
+  move(m) {
+    const from = typeof m.from === "string" ? sqIndex(m.from) : m.from;
+    const to = typeof m.to === "string" ? sqIndex(m.to) : m.to;
+    const legal = this.legal();
+    const want = m.promotion || "";
+    let hit = legal.find(o => o.from === from && o.to === to && (o.promotion || "") === want);
+    if (!hit && !want) hit = legal.find(o => o.from === from && o.to === to && o.promotion === "q");
+    if (!hit) return null;
+    const san = this.san(hit, legal);
+    this.push(hit);
+    this.history.push(san);
+    this.keys.push(this.key());
+    return Object.assign({ san, fromName: sqName(hit.from), toName: sqName(hit.to) }, hit);
+  }
+  checkmate() { return this.inCheck() && !this.legal().length; }
+  stalemate() { return !this.inCheck() && !this.legal().length; }
+  insufficient() {
+    const ps = this.b.filter(Boolean).map(p => p.toLowerCase()).filter(p => p !== "k");
+    if (!ps.length) return true;
+    if (ps.length === 1 && "bn".includes(ps[0])) return true;
+    if (ps.every(p => p === "b")) {
+      const colors = new Set(this.b.map((p, s) => p && p.toLowerCase() === "b" ? ((s & 7) + (s >> 3)) % 2 : null).filter(v => v !== null));
+      return colors.size === 1;
+    }
+    return false;
+  }
+  threefold() { const k = this.key(); return this.keys.filter(x => x === k).length >= 3; }
+  outcome() {
+    if (this.checkmate()) return { winner: this.turn === "w" ? "b" : "w", reason: "Checkmate" };
+    if (this.stalemate()) return { winner: null, reason: "Stalemate" };
+    if (this.insufficient()) return { winner: null, reason: "Insufficient material" };
+    if (this.threefold()) return { winner: null, reason: "Threefold repetition" };
+    if (this.half >= 100) return { winner: null, reason: "Fifty-move rule" };
+    return null;
+  }
+  // a position is usable if each side has one king, no pawns on the back ranks,
+  // and the side that just moved is not in check
+  valid() {
+    const ks = this.b.filter(p => p === "K").length, kb = this.b.filter(p => p === "k").length;
+    if (ks !== 1 || kb !== 1) return false;
+    for (let f = 0; f < 8; f++) if ((this.b[f] || "").toLowerCase() === "p" || (this.b[56 + f] || "").toLowerCase() === "p") return false;
+    return !this.inCheck(this.turn !== "w");
+  }
+}
+
+if (typeof module !== "undefined") module.exports = { Game, START_FEN, sqName, sqIndex, FILES };
+</script>
+<script>// ---------------------------------------------------------------- vision --
+// Port of board_vision.py: reads a chessboard picture (8*SQ x 8*SQ RGBA).
+const SQ = 48, BORDER = 3, DIFF_T = 28, TPL = 21;
+const INNER = SQ - 2 * BORDER;                  // 42
+const START_ROWS = ["rnbqkbnr", "pppppppp", "........", "........",
+                    "........", "........", "PPPPPPPP", "RNBQKBNR"];
+
+const screenToSquare = (r, c, wb) => wb ? [c, 7 - r] : [7 - c, r];       // -> [file, rank]
+const squareToScreen = (f, rk, wb) => wb ? [7 - rk, f] : [rk, 7 - f];    // -> [row, col]
+function startPiece(f, rk) { const ch = START_ROWS[7 - rk][f]; return ch === "." ? null : ch; }
+function startMap(wb) {
+  const m = new Int8Array(64);
+  for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
+    const p = startPiece(...screenToSquare(r, c, wb));
+    if (p) m[r * 8 + c] = p === p.toUpperCase() ? 1 : 2;
+  }
+  return m;
+}
+
+function median(a) {
+  const s = Float32Array.from(a).sort();
+  const n = s.length, h = n >> 1;
+  return n % 2 ? s[h] : (s[h - 1] + s[h]) / 2;
+}
+
+// data: Uint8ClampedArray RGBA of an (8*SQ) x (8*SQ) picture
+function analyse(data) {
+  const N = 8 * SQ, n = INNER, b = BORDER;
+  const occ = new Float32Array(64), extent = new Float32Array(64), center = new Float32Array(64);
+  const mask = new Uint8Array(64 * n * n), lum = new Float32Array(64 * n * n);
+  const bx0 = Math.floor(n * 0.2), bx1 = Math.floor(n * 0.8);
+  const lo = Math.floor(n * 0.32), hi = Math.floor(n * 0.68);
+  const rr = [], rg = [], rb = [];
+  for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
+    const s = r * 8 + c, ox = c * SQ, oy = r * SQ;
+    rr.length = rg.length = rb.length = 0;
+    const push = (x, y) => { const i = ((oy + y) * N + ox + x) * 4; rr.push(data[i]); rg.push(data[i + 1]); rb.push(data[i + 2]); };
+    for (let y = 0; y < b; y++) for (let x = 0; x < SQ; x++) push(x, y);
+    for (let y = SQ - b; y < SQ; y++) for (let x = 0; x < SQ; x++) push(x, y);
+    for (let y = b; y < SQ - b; y++) { for (let x = 0; x < b; x++) push(x, y); for (let x = SQ - b; x < SQ; x++) push(x, y); }
+    const b0 = median(rr), b1 = median(rg), b2 = median(rb);
+    const base = s * n * n;
+    let on = 0, first = -1, last = -1;
+    const lums = [];
+    for (let y = 0; y < n; y++) {
+      let rowOn = 0;
+      for (let x = 0; x < n; x++) {
+        const i = ((oy + b + y) * N + ox + b + x) * 4;
+        const R = data[i], G = data[i + 1], B = data[i + 2];
+        const d = Math.sqrt((R - b0) ** 2 + (G - b1) ** 2 + (B - b2) ** 2);
+        const k = base + y * n + x;
+        const m = d > DIFF_T ? 1 : 0;
+        mask[k] = m;
+        const l = 0.299 * R + 0.587 * G + 0.114 * B;
+        lum[k] = l;
+        if (x >= bx0 && x < bx1 && m) { on++; rowOn++; }
+        if (y >= lo && y < hi && x >= lo && x < hi) lums.push(l);
+      }
+      if (rowOn >= 2) { if (first < 0) first = y; last = y; }
+    }
+    occ[s] = on / (n * (bx1 - bx0));
+    extent[s] = first < 0 ? 0 : (last - first + 1) / n;
+    center[s] = median(lums);
+  }
+  return { occ, extent, center, mask, lum };
+}
+
+// background-free piece pictures, TPL x TPL each
+function pieceImages(an) {
+  const n = INNER, k = Math.max(1, Math.floor(n / TPL)), out = new Float32Array(64 * TPL * TPL);
+  for (let s = 0; s < 64; s++) {
+    const base = s * n * n;
+    for (let ty = 0; ty < TPL; ty++) for (let tx = 0; tx < TPL; tx++) {
+      let sum = 0;
+      for (let dy = 0; dy < k; dy++) for (let dx = 0; dx < k; dx++) {
+        const i = base + (ty * k + dy) * n + tx * k + dx;
+        sum += an.mask[i] ? an.lum[i] : 128;
+      }
+      out[(s * TPL + ty) * TPL + tx] = sum / (k * k);
+    }
+  }
+  return out;
+}
+
+class CalibrationError extends Error {}
+
+function calibrate(data) {
+  const an = analyse(data);
+  const pieceRows = [0, 1, 6, 7], emptyRows = [2, 3, 4, 5];
+  const pick = (arr, rows) => rows.flatMap(r => Array.from(arr.slice(r * 8, r * 8 + 8)));
+  const occP = pick(an.occ, pieceRows), occE = pick(an.occ, emptyRows);
+  if (Math.min(...occP) <= Math.max(...occE) * 1.2)
+    throw new CalibrationError("Couldn't tell pieces apart from empty squares. Make sure the board shows the " +
+      "starting position and your box fits the board exactly. A plain (non-wood, non-marble) board theme works best.");
+  const occThr = (Math.min(...occP) + Math.max(...occE)) / 2;
+  const extThr = Math.min(0.45, 0.75 * Math.min(...pick(an.extent, pieceRows)));
+  const avg = rows => { const v = pick(an.center, rows); return v.reduce((a, x) => a + x, 0) / v.length; };
+  const wb = avg([6, 7]) > avg([0, 1]);
+  const cw = pick(an.center, wb ? [6, 7] : [0, 1]), cb = pick(an.center, wb ? [0, 1] : [6, 7]);
+  if (Math.min(...cw) <= Math.max(...cb))
+    throw new CalibrationError("Couldn't tell white pieces from black pieces. Use the starting position and a standard piece set.");
+  const colorThr = (Math.min(...cw) + Math.max(...cb)) / 2;
+  const imgs = pieceImages(an), T = TPL * TPL;
+  const templates = [], labels = [];
+  for (const r of pieceRows) for (let c = 0; c < 8; c++) {
+    const s = r * 8 + c;
+    templates.push(Array.from(imgs.slice(s * T, (s + 1) * T), v => Math.round(v * 10) / 10));
+    labels.push(startPiece(...screenToSquare(r, c, wb)));
+  }
+  return { occThr, extThr, colorThr, whiteBottom: wb, templates, labels };
+}
+
+class BoardReader {
+  constructor(cal) {
+    this.cal = cal;
+    this.tpl = cal.templates.map(t => Float32Array.from(t));
+    this.white = cal.labels.map(l => l === l.toUpperCase());
+  }
+  readMap(data) {
+    const an = analyse(data), c = this.cal, m = new Int8Array(64);
+    for (let s = 0; s < 64; s++)
+      if (an.occ[s] > c.occThr && an.extent[s] > c.extThr) m[s] = an.center[s] > c.colorThr ? 1 : 2;
+    return { m, an };
+  }
+  identify(an, s, isWhite, imgs) {
+    imgs = imgs || pieceImages(an);
+    const T = TPL * TPL, img = imgs.subarray(s * T, (s + 1) * T);
+    let best = Infinity, lab = isWhite ? "P" : "p";
+    for (let i = 0; i < this.tpl.length; i++) {
+      if (this.white[i] !== isWhite) continue;
+      const t = this.tpl[i];
+      let d = 0;
+      for (let j = 0; j < T; j++) d += Math.abs(t[j] - img[j]);
+      if (d < best) { best = d; lab = this.cal.labels[i]; }
+    }
+    return lab;
+  }
+  readPosition(data) {
+    const { m, an } = this.readMap(data), imgs = pieceImages(an), pos = {};
+    for (let s = 0; s < 64; s++) if (m[s]) pos[s] = this.identify(an, s, m[s] === 1, imgs);
+    return { pos, m };
+  }
+}
+
+// ------------------------------------------------------- grid refinement --
+function refineAxis(profile, start, size) {
+  const n = profile.length, prof = new Float32Array(n);
+  for (let i = 0; i < n; i++) prof[i] = profile[i] + 0.5 * (profile[(i - 1 + n) % n] + profile[(i + 1) % n]);
+  let best = [-1, start, size];
+  for (let s = Math.max(16, Math.floor(size * 0.92)); s <= Math.floor(size * 1.08); s++) {
+    const half = Math.max(1, Math.floor(s / 16));
+    for (let st = start - half; st <= start + half; st++) {
+      let score = 0;
+      for (let i = 1; i < 8; i++) {
+        const p = Math.round(st + i * s / 8) - 1;
+        if (p >= 0 && p < n) score += prof[p];
+      }
+      if (score > best[0]) best = [score, st, s];
+    }
+  }
+  return [best[1], best[2]];
+}
+
+// rgba: picture of W x H that holds the board; sel: rough [x, y, w, h] inside it
+function refineGrid(rgba, W, H, sel) {
+  const gray = new Float32Array(W * H);
+  for (let i = 0, j = 0; i < gray.length; i++, j += 4) gray[i] = 0.299 * rgba[j] + 0.587 * rgba[j + 1] + 0.114 * rgba[j + 2];
+  const [x, y, w, h] = sel.map(v => Math.round(v));
+  const y0 = Math.max(0, y), y1 = Math.min(H, y + h), x0 = Math.max(0, x), x1 = Math.min(W, x + w);
+  const px = new Float32Array(W - 1), py = new Float32Array(H - 1);
+  for (let yy = y0; yy < y1; yy++) for (let xx = 0; xx < W - 1; xx++) px[xx] += Math.abs(gray[yy * W + xx + 1] - gray[yy * W + xx]);
+  for (let xx = 0; xx < W - 1; xx++) px[xx] /= Math.max(1, y1 - y0);
+  for (let yy = 0; yy < H - 1; yy++) for (let xx = x0; xx < x1; xx++) py[yy] += Math.abs(gray[(yy + 1) * W + xx] - gray[yy * W + xx]);
+  for (let yy = 0; yy < H - 1; yy++) py[yy] /= Math.max(1, x1 - x0);
+  const [nx, nw] = refineAxis(px, x, w), [ny, nh] = refineAxis(py, y, h);
+  return [nx, ny, nw, nh];
+}
+
+if (typeof module !== "undefined") module.exports = {
+  SQ, analyse, pieceImages, calibrate, BoardReader, CalibrationError, refineGrid, startMap,
+  screenToSquare, squareToScreen };
+</script>
+<script>// ------------------------------------------------------------------- app --
+{
+"use strict";
+const $ = id => document.getElementById(id);
+const E = {};
+for (const id of ["hdr", "fav", "share", "share2", "select", "calib", "steps", "view", "vid", "ov", "hint", "empty", "support",
+  "demo", "cardHome", "card", "evfill", "mini", "cap", "glyph", "move", "evt", "sub", "alt", "open", "pill", "pilltx",
+  "start", "read", "swap", "pop", "status", "o-arrow", "o-top3", "o-both", "o-think", "v-think", "o-imp", "o-int", "v-int",
+  "themes", "season", "engine", "engines", "engmore", "refresh", "addeng", "engfile"]) E[id] = $(id);
+
+const PAL = {"classic": {"label": "Brizleo", "BG": "#000000", "CARD": "#111113", "CARD_HI": "#1a1a1e", "BORDER": "#25252b", "FIELD": "#1c1c20", "TRACK": "#2e2e35", "TAB_ON": "#2d2d34", "TEXT": "#f4f4f5", "MUTED": "#8e8e98", "DIM": "#55555e", "ACCENT": "#1cada6", "ACCENT_HI": "#27c3bb", "ACCENT_LO": "#15908a", "AMBER": "#f5a524", "RED": "#ef5350", "ARROW": "#19c45c", "BTN_FG": "#ffffff"}, "halloween": {"label": "Halloween", "BG": "#0b0610", "CARD": "#170f1d", "CARD_HI": "#22162b", "BORDER": "#33233f", "FIELD": "#1e1426", "TRACK": "#3a2a46", "TAB_ON": "#3a2647", "TEXT": "#f8f0e6", "MUTED": "#a8949f", "DIM": "#6c5a72", "ACCENT": "#ff7a1a", "ACCENT_HI": "#ff9442", "ACCENT_LO": "#d95f05", "AMBER": "#ffc23d", "RED": "#ff4d4d", "ARROW": "#ff7a1a", "BTN_FG": "#ffffff"}, "christmas": {"label": "Christmas", "BG": "#050c16", "CARD": "#0d1826", "CARD_HI": "#142337", "BORDER": "#1f3249", "FIELD": "#11203a", "TRACK": "#26405c", "TAB_ON": "#1f3550", "TEXT": "#f4f8ff", "MUTED": "#93a6bd", "DIM": "#5a6f88", "ACCENT": "#e63946", "ACCENT_HI": "#f25562", "ACCENT_LO": "#c22a36", "AMBER": "#f4c542", "RED": "#ff6b6b", "ARROW": "#e63946", "BTN_FG": "#ffffff"}, "valentine": {"label": "Valentine's", "BG": "#12060c", "CARD": "#1f0b16", "CARD_HI": "#2a1020", "BORDER": "#3a1a2c", "FIELD": "#240d1a", "TRACK": "#45203a", "TAB_ON": "#3d1630", "TEXT": "#fff0f5", "MUTED": "#c8a0b4", "DIM": "#7a5568", "ACCENT": "#ff4d8d", "ACCENT_HI": "#ff6fa3", "ACCENT_LO": "#d93372", "AMBER": "#ffc24d", "RED": "#ff5a5a", "ARROW": "#ff4d8d", "BTN_FG": "#ffffff"}, "lunar": {"label": "Lunar New Year", "BG": "#120505", "CARD": "#200a09", "CARD_HI": "#2c0f0d", "BORDER": "#3e1a15", "FIELD": "#260c0b", "TRACK": "#4a1d17", "TAB_ON": "#43160f", "TEXT": "#fff6e6", "MUTED": "#d1a88f", "DIM": "#7f5a48", "ACCENT": "#d62828", "ACCENT_HI": "#e84a3a", "ACCENT_LO": "#b01e1e", "AMBER": "#f2b632", "RED": "#ff5a4a", "ARROW": "#f2b632", "BTN_FG": "#ffffff"}, "easter": {"label": "Easter", "BG": "#0b0a14", "CARD": "#151325", "CARD_HI": "#1d1a33", "BORDER": "#2b2745", "FIELD": "#191630", "TRACK": "#332e55", "TAB_ON": "#2c2750", "TEXT": "#f7f5ff", "MUTED": "#aaa3c9", "DIM": "#686186", "ACCENT": "#a78bfa", "ACCENT_HI": "#b9a1ff", "ACCENT_LO": "#8b6ff0", "AMBER": "#fcd34d", "RED": "#f87171", "ARROW": "#a78bfa", "BTN_FG": "#160f2e"}, "summer": {"label": "Summer", "BG": "#03121a", "CARD": "#081f2a", "CARD_HI": "#0d2a38", "BORDER": "#163a4b", "FIELD": "#0b2533", "TRACK": "#1c4559", "TAB_ON": "#174052", "TEXT": "#f2fbff", "MUTED": "#94b8c6", "DIM": "#55798a", "ACCENT": "#ff9f1c", "ACCENT_HI": "#ffb347", "ACCENT_LO": "#e08400", "AMBER": "#ffd166", "RED": "#ff6b6b", "ARROW": "#ff9f1c", "BTN_FG": "#1a0e00"}};
+const HD = {"classic": {"h": 85, "bg": null, "bgw": 1600, "layers": [], "banner": {"src": "img/classic/banner.webp", "w": 168.0, "h": 73.2, "y": 8}, "items": [], "color": "#000000"}, "halloween": {"h": 104, "bg": "img/halloween/bg.webp", "bgw": 1600, "layers": [], "banner": {"src": "img/halloween/banner.webp", "w": 168.0, "h": 71.6, "y": 12}, "items": [{"frames": ["img/halloween/s2.webp"], "w": 68.0, "h": 68.0, "side": "L", "x": -4.0, "y": -8.0, "kind": "static"}, {"frames": ["img/halloween/s3.webp"], "w": 58.0, "h": 58.0, "side": "R", "x": 0.0, "y": 0, "kind": "static"}, {"frames": ["img/halloween/s4.webp", "img/halloween/s5.webp"], "w": 38.0, "h": 34.4, "side": "L", "x": 6, "y": 67.6, "kind": "flicker"}, {"frames": ["img/halloween/s6.webp", "img/halloween/s7.webp"], "w": 24.0, "h": 21.6, "side": "L", "x": 40, "y": 80.4, "kind": "flicker"}, {"frames": ["img/halloween/s8.webp", "img/halloween/s9.webp"], "w": 32.0, "h": 28.8, "side": "R", "x": 8.0, "y": 73, "kind": "flicker"}, {"frames": ["img/halloween/s10.webp"], "w": 24.0, "h": 27.6, "side": "R", "x": 42.0, "y": 40, "kind": "bob", "amp": 4, "period": 2.6}, {"frames": ["img/halloween/s11.webp"], "w": 14.0, "h": 14.0, "side": "R", "x": 8.0, "y": 24, "kind": "spider", "amp": 7, "period": 3.4}, {"frames": ["img/halloween/s12.webp", "img/halloween/s13.webp"], "w": 30.0, "h": 15.2, "side": "X", "x": 0, "y": 16, "kind": "fly", "speed": 34, "amp": 6, "period": 1.9, "dir": 1}, {"frames": ["img/halloween/s14.webp", "img/halloween/s15.webp"], "w": 20.0, "h": 10.0, "side": "X", "x": 0, "y": 34, "kind": "fly", "speed": 26, "amp": 5, "period": 2.3, "dir": -1, "delay": 0.45}], "color": "#0b0610"}, "christmas": {"h": 104, "bg": "img/christmas/bg.webp", "bgw": 1600, "layers": ["img/christmas/lit0.webp", "img/christmas/lit1.webp"], "banner": {"src": "img/christmas/banner.webp", "w": 168.0, "h": 70.0, "y": 18}, "items": [{"frames": ["img/christmas/s4.webp"], "w": 34.0, "h": 49.2, "side": "L", "x": 4, "y": 50.8, "kind": "static"}, {"frames": ["img/christmas/s5.webp"], "w": 18.0, "h": 17.2, "side": "L", "x": 38, "y": 82.8, "kind": "static"}, {"frames": ["img/christmas/s6.webp"], "w": 14.0, "h": 13.2, "side": "L", "x": 55, "y": 86.8, "kind": "static"}, {"frames": ["img/christmas/s7.webp"], "w": 30.0, "h": 40.4, "side": "R", "x": 48.0, "y": 58.6, "kind": "static"}, {"frames": ["img/christmas/s8.webp"], "w": 8.8, "h": 22.8, "side": "R", "x": 39.2, "y": 76.2, "kind": "static"}, {"frames": ["img/christmas/s9.webp"], "w": 36.0, "h": 43.2, "side": "R", "x": 2.0, "y": 62.8, "kind": "bob", "amp": 1.5, "period": 1.8}], "color": "#050c16"}, "valentine": {"h": 104, "bg": "img/valentine/bg.webp", "bgw": 1600, "layers": [], "banner": {"src": "img/valentine/banner.webp", "w": 168.0, "h": 73.2, "y": 12}, "items": [{"frames": ["img/valentine/s2.webp"], "w": 44.0, "h": 68.0, "side": "L", "x": 6, "y": 38.0, "kind": "bob", "amp": 3, "period": 2.8}, {"frames": ["img/valentine/s3.webp"], "w": 36.0, "h": 23.6, "side": "R", "x": 6.0, "y": 74.4, "kind": "bob", "amp": 1.2, "period": 3.4}, {"frames": ["img/valentine/s4.webp"], "w": 10.0, "h": 9.2, "side": "X", "x": 0, "y": 0, "kind": "rise", "at": 0.814, "speed": 13.687, "amp": 4, "period": 2.678, "delay": 0.855}, {"frames": ["img/valentine/s5.webp"], "w": 8.8, "h": 8.0, "side": "X", "x": 0, "y": 0, "kind": "rise", "at": 0.479, "speed": 12.684, "amp": 4, "period": 2.279, "delay": 0.447}, {"frames": ["img/valentine/s6.webp"], "w": 8.4, "h": 7.6, "side": "X", "x": 0, "y": 0, "kind": "rise", "at": 0.772, "speed": 13.161, "amp": 4, "period": 2.063, "delay": 0.982}, {"frames": ["img/valentine/s7.webp"], "w": 12.8, "h": 11.6, "side": "X", "x": 0, "y": 0, "kind": "rise", "at": 0.71, "speed": 12.9, "amp": 4, "period": 2.935, "delay": 0.832}, {"frames": ["img/valentine/s8.webp"], "w": 8.0, "h": 7.2, "side": "X", "x": 0, "y": 0, "kind": "rise", "at": 0.227, "speed": 10.452, "amp": 4, "period": 2.045, "delay": 0.464}, {"frames": ["img/valentine/s9.webp"], "w": 10.0, "h": 9.2, "side": "X", "x": 0, "y": 0, "kind": "rise", "at": 0.517, "speed": 12.842, "amp": 4, "period": 2.75, "delay": 0.662}, {"frames": ["img/valentine/s10.webp"], "w": 10.0, "h": 9.2, "side": "X", "x": 0, "y": 0, "kind": "rise", "at": 0.418, "speed": 12.308, "amp": 4, "period": 3.398, "delay": 0.083}, {"frames": ["img/valentine/s11.webp"], "w": 9.2, "h": 8.4, "side": "X", "x": 0, "y": 0, "kind": "rise", "at": 0.511, "speed": 9.179, "amp": 4, "period": 2.845, "delay": 0.108}, {"frames": ["img/valentine/s12.webp"], "w": 8.4, "h": 7.6, "side": "X", "x": 0, "y": 0, "kind": "rise", "at": 0.4, "speed": 14.748, "amp": 4, "period": 3.271, "delay": 0.001}], "color": "#12060c"}, "lunar": {"h": 104, "bg": "img/lunar/bg.webp", "bgw": 1600, "layers": [], "banner": {"src": "img/lunar/banner.webp", "w": 168.0, "h": 73.2, "y": 12}, "items": [{"frames": ["img/lunar/s2.webp"], "w": 74.0, "h": 40.8, "side": "L", "x": -2, "y": 65.2, "kind": "static"}, {"frames": ["img/lunar/s3.webp"], "w": 14.8, "h": 47.2, "side": "R", "x": 6.2, "y": 0, "kind": "static"}, {"frames": ["img/lunar/s4.webp"], "w": 12.8, "h": 12.8, "side": "R", "x": 51.2, "y": 87, "kind": "static"}, {"frames": ["img/lunar/s5.webp"], "w": 12.8, "h": 12.8, "side": "R", "x": 37.2, "y": 91, "kind": "static"}, {"frames": ["img/lunar/s6.webp", "img/lunar/s7.webp"], "w": 35.2, "h": 35.2, "side": "L", "x": 14, "y": 24, "kind": "sway", "amp": 2.5, "period": 3.2, "phase": 0.0}, {"frames": ["img/lunar/s8.webp", "img/lunar/s9.webp"], "w": 35.2, "h": 35.2, "side": "R", "x": 38.8, "y": 14, "kind": "sway", "amp": 2.5, "period": 3.2, "phase": 1.3}], "color": "#120505"}, "easter": {"h": 104, "bg": "img/easter/bg.webp", "bgw": 1600, "layers": [], "banner": {"src": "img/easter/banner.webp", "w": 168.0, "h": 73.2, "y": 10}, "items": [{"frames": ["img/easter/s2.webp"], "w": 10.0, "h": 24.0, "side": "L", "x": 66, "y": 76.0, "kind": "static"}, {"frames": ["img/easter/s3.webp"], "w": 10.0, "h": 24.0, "side": "R", "x": 60.0, "y": 76.0, "kind": "static"}, {"frames": ["img/easter/s4.webp"], "w": 10.0, "h": 24.0, "side": "L", "x": 52, "y": 76.0, "kind": "static"}, {"frames": ["img/easter/s5.webp"], "w": 16.0, "h": 20.8, "side": "L", "x": 6, "y": 78.2, "kind": "static"}, {"frames": ["img/easter/s6.webp"], "w": 14.0, "h": 18.4, "side": "L", "x": 24.0, "y": 80.6, "kind": "static"}, {"frames": ["img/easter/s7.webp"], "w": 16.8, "h": 22.0, "side": "L", "x": 40.0, "y": 77.0, "kind": "static"}, {"frames": ["img/easter/s8.webp"], "w": 38.0, "h": 47.6, "side": "R", "x": 6.0, "y": 53.4, "kind": "hop", "amp": 4, "period": 2.2}, {"frames": ["img/easter/s9.webp", "img/easter/s10.webp"], "w": 16.0, "h": 12.8, "side": "X", "x": 0, "y": 26, "kind": "fly", "speed": 22, "amp": 8, "period": 2.4, "dir": 1}, {"frames": ["img/easter/s11.webp", "img/easter/s12.webp"], "w": 12.0, "h": 9.6, "side": "X", "x": 0, "y": 40, "kind": "fly", "speed": 17, "amp": 6, "period": 2.0, "dir": -1, "delay": 0.5}], "color": "#0b0a14"}, "summer": {"h": 104, "bg": "img/summer/bg.webp", "bgw": 1600, "layers": [], "banner": {"src": "img/summer/banner.webp", "w": 168.0, "h": 73.2, "y": 8}, "items": [{"frames": ["img/summer/s2.webp"], "w": 68.0, "h": 68.0, "side": "L", "x": 4, "y": 42.0, "kind": "static"}, {"frames": ["img/summer/s3.webp"], "w": 44.0, "h": 70.4, "side": "R", "x": 2.0, "y": 25.6, "kind": "static"}, {"frames": ["img/summer/s4.webp"], "w": 14.0, "h": 14.0, "side": "L", "x": 70, "y": 80, "kind": "bob", "amp": 2, "period": 1.6}, {"frames": ["img/summer/s5.webp", "img/summer/s6.webp"], "w": 16.0, "h": 7.2, "side": "X", "x": 0, "y": 14, "kind": "fly", "speed": 20, "amp": 4, "period": 2.6, "dir": 1}, {"frames": ["img/summer/s7.webp", "img/summer/s8.webp"], "w": 12.0, "h": 5.6, "side": "X", "x": 0, "y": 26, "kind": "fly", "speed": 15, "amp": 3, "period": 2.2, "dir": 1, "delay": 0.55}], "color": "#03121a"}};
+const SF = ["https://cdn.jsdelivr.net/npm/stockfish@18.0.8/bin/stockfish-18-lite-single",
+            "https://unpkg.com/stockfish@18.0.8/bin/stockfish-18-lite-single"];
+const OPEN_URLS = [..."abcde"].map(c => `https://raw.githubusercontent.com/lichess-org/chess-openings/master/${c}.tsv`);
+const POLL_MS = 150, RESYNC_AFTER = 3000, KEY = "brizleo-web";
+const GLYPH = { k: "♚", q: "♛", r: "♜", b: "♝", n: "♞", p: "♟︎" };
+
+// ------------------------------------------------------------- storage --
+const load = (k, d) => { try { const v = localStorage.getItem(`${KEY}-${k}`); return v ? JSON.parse(v) : d; } catch { return d; } };
+const store = (k, v) => { try { localStorage.setItem(`${KEY}-${k}`, JSON.stringify(v)); } catch {} };
+const S = Object.assign({ theme: "auto", engine: "browser", think: 1, top3: true, both: false, arrow: true, imperfect: false, intensity: 30 }, load("settings", {}));
+const saveS = () => store("settings", S);
+let cal = load("calibration", null);
+let region = load("region", null);          // {x, y, w, h, fw, fh} in shared-picture pixels
+
+// -------------------------------------------------------------- colours --
+const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const mix = (a, b, t) => "#" + rgb(a).map((v, i) => Math.round(v + (rgb(b)[i] - v) * t).toString(16).padStart(2, "0")).join("");
+function hue(h) {
+  const [r, g, b] = rgb(h).map(v => v / 255), mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+  if (!d) return 0;
+  const x = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return ((x / 6) + 1) % 1;
+}
+function arrowColor() {           // stands out from the accent-tinted board
+  const ha = hue(P.ACCENT), dist = c => { const d = Math.abs(hue(c) - ha); return Math.min(d, 1 - d); };
+  const c = [P.ARROW, "#ffd23f", "#4cc9f0", "#19c45c", "#ff4d8d"];
+  return dist(c[0]) > 0.15 ? c[0] : c.reduce((a, b) => dist(b) > dist(a) ? b : a);
+}
+
+// --------------------------------------------------------------- themes --
+const LNY = { 2025: [1, 29], 2026: [2, 17], 2027: [2, 6], 2028: [1, 26], 2029: [2, 13], 2030: [2, 3], 2031: [1, 23],
+  2032: [2, 11], 2033: [1, 31], 2034: [2, 19], 2035: [2, 8], 2036: [1, 28] };
+const SEASON_TEXT = { christmas: "all of December", halloween: "all of October", valentine: "Feb 7-14",
+  lunar: "around Lunar New Year", easter: "the two weeks before Easter", summer: "Jun 21 - Aug 31" };
+function easter(y) {
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25),
+    g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4,
+    l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451),
+    mo = Math.floor((h + l - 7 * m + 114) / 31), da = ((h + l - 7 * m + 114) % 31) + 1;
+  return new Date(y, mo - 1, da);
+}
+function season(now = new Date()) {
+  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate()), y = d.getFullYear(), mo = d.getMonth() + 1;
+  const days = x => Math.round((d - x) / 864e5);
+  if (mo === 12) return "christmas";
+  if (mo === 10) return "halloween";
+  const l = LNY[y] ? new Date(y, LNY[y][0] - 1, LNY[y][1]) : null;
+  if (l && days(l) >= -2 && days(l) <= 7) return "lunar";
+  if (mo === 2 && d.getDate() >= 7 && d.getDate() <= 14) return "valentine";
+  if (l && days(l) >= -7 && days(l) <= 15) return "lunar";
+  const e = days(easter(y));
+  if (e >= -14 && e <= 1) return "easter";
+  if ((mo === 6 && d.getDate() >= 21) || mo === 7 || mo === 8) return "summer";
+  return null;
+}
+let TH = "classic", P = PAL.classic;
+function applyTheme() {
+  TH = S.theme === "auto" ? (season() || "classic") : (PAL[S.theme] ? S.theme : "classic");
+  P = PAL[TH];
+  const st = document.documentElement.style;
+  for (const [k, v] of Object.entries(P)) if (k !== "label") st.setProperty("--" + k.toLowerCase().replace("_", "-"), v);
+  renderHeader(true);
+  E.fav.href = `img/icon_${TH}.png`;
+  syncPip();
+  renderThemes();
+  drawAll();
+}
+// header: full-width background, decorations pinned to the screen's left and right
+// edges, the banner in the middle, and moving sprites (all sizes from the app's art)
+let hdrKey = "";
+function renderHeader(force) {
+  const d = HD[TH], k = Math.max(0.7, Math.min(1.25, innerWidth / 470)), W = E.hdr.clientWidth || innerWidth;
+  const key = `${TH}|${k.toFixed(3)}|${Math.round(W / 40)}`;
+  if (!force && key === hdrKey) return;
+  hdrKey = key;
+  const px = v => (v * k).toFixed(1) + "px", H = d.h * k, rnd = () => Math.random().toFixed(2);
+  E.hdr.style.height = H + "px";
+  E.hdr.style.backgroundColor = d.color;
+  const strip = (src, cls = "") => `<div class="hb ${cls}" style="background-image:url(${src});background-size:${(d.bgw * k).toFixed(0)}px ${H}px"></div>`;
+  let out = (d.bg ? strip(d.bg) : "") + d.layers.map((src, i) => strip(src, "blink b" + i)).join("");
+  const imgs = (it, cls = "") => it.frames.map((f, i) => `<img src="${f}" alt="" class="${cls}${i ? " f2" : ""}">`).join("");
+  const at = it => (it.side === "L" ? `left:${px(it.x)};` : `right:${px(it.x)};`) + `width:${px(it.w)};`;
+  const moving = [];
+  for (const it of d.items) {
+    const box = `${at(it)}top:${px(it.y)};height:${px(it.h)};`, motion = `--a:${px(it.amp || 0)};--p:${it.period || 2}s;animation-delay:-${rnd() * (it.period || 2)}s;`;
+    if (it.kind === "static") out += `<span class="s" style="${box}">${imgs(it)}</span>`;
+    else if (it.kind === "bob" || it.kind === "hop") moving.push(`<span class="s ${it.kind}" style="${box}${motion}">${imgs(it)}</span>`);
+    else if (it.kind === "flicker") moving.push(`<span class="s flk" style="${box}--fd:-${rnd() * 3}s">${imgs(it)}</span>`);
+    else if (it.kind === "spider") moving.push(`<span class="s spd" style="${at(it)}top:0;height:${px(it.y + it.h)};${motion}"><i></i>${imgs(it)}</span>`);
+    else if (it.kind === "sway") {
+      const deg = (Math.atan(it.amp / (it.y + it.h / 2)) * 180 / Math.PI).toFixed(2);
+      moving.push(`<span class="s swy" style="${at(it)}top:0;height:${px(it.y + it.h)};--deg:${deg}deg;--p:${it.period}s;animation-delay:-${(it.phase || 0).toFixed(2)}s"><i style="height:${px(it.y + 2)}"></i>${imgs(it)}</span>`);
+    } else if (it.kind === "fly") {
+      const dur = ((W + 2 * it.w * k) / (it.speed * k)).toFixed(1);
+      moving.push(`<span class="fly${it.dir < 0 ? " rev" : ""}" style="top:${px(it.y)};width:${px(it.w)};--w:${px(it.w)};--d:${dur}s;animation-delay:-${((it.delay || 0) * dur).toFixed(1)}s"><span class="wob" style="--a:${px(it.amp)};--p:${it.period}s">${imgs(it)}</span></span>`);
+    } else if (it.kind === "rise") {
+      const dur = ((d.h + it.h) / it.speed).toFixed(1);
+      moving.push(`<span class="rise" style="left:${(it.at * 100).toFixed(1)}%;width:${px(it.w)};--H:${H}px;--h:${px(it.h)};--a:${px(it.amp)};--d:${dur}s;animation-delay:-${(it.delay * dur).toFixed(1)}s">${imgs(it)}</span>`);
+    }
+  }
+  const b = d.banner;
+  out += `<img class="bn" src="${b.src}" alt="Brizleo" style="top:${px(b.y)};width:${px(b.w)}">` + moving.join("");
+  E.hdr.innerHTML = out;
+}
+let hdrTimer = 0;
+addEventListener("resize", () => { clearTimeout(hdrTimer); hdrTimer = setTimeout(() => renderHeader(false), 150); });
+
+function renderThemes() {
+  const s = season();
+  const list = [["auto", "Seasonal (auto)", s ? PAL[s].ACCENT : PAL.classic.ACCENT], ...Object.entries(PAL).map(([k, p]) => [k, p.label, p.ACCENT])];
+  E.themes.innerHTML = list.map(([k, label, c]) =>
+    `<button class="chip" data-t="${k}" aria-pressed="${S.theme === k}"><i style="background:${c}"></i>${label}</button>`).join("");
+  E.season.textContent = s ? `Seasonal right now: ${PAL[s].label} (${SEASON_TEXT[s]}).`
+    : "No season right now, so Seasonal (auto) uses Brizleo. Halloween, Christmas, Valentine's, Lunar New Year, Easter and Summer switch on by date.";
+}
+E.themes.addEventListener("click", e => {
+  const b = e.target.closest("[data-t]");
+  if (!b) return;
+  S.theme = b.dataset.t; saveS(); applyTheme();
+});
+
+// -------------------------------------------------------------- openings --
+const BOOK = new Map();
+const cleanSan = s => s.replace(/[+#!?]/g, "");
+function addBook(text) {
+  for (const line of text.split("\n")) {
+    const [eco, name, pgn] = line.split("\t");
+    if (!pgn || eco === "eco") continue;
+    const key = pgn.trim().split(/\s+/).filter(t => !/^\d+\.+$/.test(t)).map(cleanSan).join(" ");
+    if (key) BOOK.set(key, name);
+  }
+}
+addBook($("book").textContent);
+async function loadFullBook() {
+  let text = null;
+  try { text = localStorage.getItem(`${KEY}-openings`); } catch {}
+  if (!text) {
+    try {
+      const parts = await Promise.all(OPEN_URLS.map(u => fetch(u).then(r => { if (!r.ok) throw new Error(r.status); return r.text(); })));
+      text = parts.join("\n");
+      try { localStorage.setItem(`${KEY}-openings`, text); } catch {}
+    } catch { return; }          // offline: the built-in list stays
+  }
+  addBook(text);
+  updateOpening(); showOpening();
+}
+
+// ------------------------------------------------------------- game state --
+let game = new Game(), wb = cal ? cal.whiteBottom : true;
+let reader = cal ? new BoardReader(cal) : null;
+let running = false, startedOnce = false, gen = 0;
+let prev = null, stable = 0, unmatchedSince = null, resyncTried = false, fresh = false, busy = false;
+let lastOpening = null, lines = null, imperfectShown = false;
+const you = () => wb ? "w" : "b";
+const mine = () => game.turn === you();
+
+function boardMap(g, w) {
+  const m = new Int8Array(64);
+  g.b.forEach((p, s) => { if (p) { const [r, c] = squareToScreen(s & 7, s >> 3, w); m[r * 8 + c] = isW(p) ? 1 : 2; } });
+  return m;
+}
+const same = (a, b) => { for (let i = 0; i < 64; i++) if (a[i] !== b[i]) return false; return true; };
+function findSeqs(g, target, w) {
+  const b = new Game(g.fen()), one = [], two = [];
+  const first = b.legal();
+  for (const m of first) { b.push(m); if (same(boardMap(b, w), target)) one.push([m]); b.pop(); }
+  if (one.length) return one;
+  for (const m of first) {
+    b.push(m);
+    for (const m2 of b.legal()) { b.push(m2); if (same(boardMap(b, w), target)) two.push([m, m2]); b.pop(); }
+    b.pop();
+  }
+  return two;
+}
+
+function updateOpening() {
+  if (game.fromStart && !game.history.length) { lastOpening = null; return; }
+  if (!game.fromStart) return;                       // read mid-game: keep what we had
+  const h = game.history.map(cleanSan);
+  for (let i = h.length; i > 0; i--) {
+    const name = BOOK.get(h.slice(0, i).join(" "));
+    if (name) { lastOpening = name; return; }
+  }
+}
+
+function positionChanged(text) {
+  gen++;
+  unmatchedSince = null; resyncTried = false; lines = null;
+  updateOpening();
+  showPosition();
+  if (text) status(text);
+  if (running && !game.outcome() && (mine() || S.both)) requestAnalysis();
+  else engine.cancel();
+  drawAll();
+}
+
+// --------------------------------------------------------------- reading --
+function tick() {
+  if (!running || !reader || !region || busy) return;
+  busy = true;
+  try {
+    const data = grabBoard();
+    if (!data) return;
+    const { m, an } = reader.readMap(data);
+    stable = prev && same(m, prev) ? stable + 1 : 0;
+    prev = m;
+    if (stable === 1) onStable(m, data, an);
+    else if (stable > 1 && unmatchedSince && !resyncTried && performance.now() - unmatchedSince > RESYNC_AFTER) {
+      resyncTried = true;
+      resync(data, true);
+    }
+  } catch (e) {
+    status("Couldn't read the screen: " + e.message, true);
+  } finally { busy = false; }
+}
+
+function onStable(m, data, an) {
+  if (same(m, boardMap(game, wb))) {
+    unmatchedSince = null; resyncTried = false;
+    if (fresh) { fresh = false; positionChanged("Watching the board…"); }
+    return;
+  }
+  for (const w of [wb, !wb]) {
+    if (same(m, startMap(w))) {
+      wb = w; game = new Game(); fresh = false;
+      positionChanged(`New game. You're ${w ? "White" : "Black"}.`);
+      return;
+    }
+  }
+  let seqs = findSeqs(game, m, wb), w = wb;
+  if (!seqs.length && game.full === 1 && game.turn === "w") {      // missed a game start from the other side
+    const s2 = findSeqs(new Game(), m, !wb);
+    if (s2.length) { seqs = s2; w = !wb; game = new Game(); }
+  }
+  if (seqs.length) {
+    const seq = pickSeq(seqs, an, w, m);
+    const sans = seq.map(mv => game.move({ from: mv.from, to: mv.to, promotion: mv.promotion }).san);
+    wb = w; fresh = false;
+    positionChanged("Last move: " + sans.join(", "));
+    return;
+  }
+  if (fresh) { fresh = false; resync(data, true); return; }
+  if (!unmatchedSince) unmatchedSince = performance.now();
+}
+
+function pickSeq(seqs, an, w, m) {
+  if (seqs.length === 1) return seqs[0];
+  const last = seqs[0][seqs[0].length - 1];
+  if (last.promotion) {             // which piece did they promote to? look at the square
+    const [r, c] = squareToScreen(last.to & 7, last.to >> 3, w), s = r * 8 + c;
+    const want = reader.identify(an, s, m[s] === 1).toLowerCase();
+    return seqs.find(q => q[q.length - 1].promotion === want) || seqs.find(q => q[q.length - 1].promotion === "q") || seqs[0];
+  }
+  return seqs[0];
+}
+
+function resync(data, auto) {
+  const { pos } = reader.readPosition(data);
+  const ws = [], bs = [];
+  for (const [s, p] of Object.entries(pos)) (isW(p) ? ws : bs).push(Math.floor(s / 8));
+  const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
+  const nwb = ws.length && bs.length ? avg(ws) > avg(bs) : wb;
+  const grid = new Array(64).fill(null);
+  for (const [s, p] of Object.entries(pos)) { const [f, rk] = screenToSquare(Math.floor(s / 8), s % 8, nwb); grid[rk * 8 + f] = p; }
+  const rows = [];
+  for (let rk = 7; rk >= 0; rk--) {
+    let t = "", e = 0;
+    for (let f = 0; f < 8; f++) { const p = grid[rk * 8 + f]; if (!p) e++; else { if (e) { t += e; e = 0; } t += p; } }
+    rows.push(t + (e || ""));
+  }
+  const cast = (grid[4] === "K" && grid[7] === "R" ? "K" : "") + (grid[4] === "K" && grid[0] === "R" ? "Q" : "") +
+               (grid[60] === "k" && grid[63] === "r" ? "k" : "") + (grid[60] === "k" && grid[56] === "r" ? "q" : "");
+  const make = turn => { try { const g = new Game(`${rows.join("/")} ${turn} ${cast || "-"} - 0 1`); return g.valid() ? g : null; } catch { return null; } };
+  let g = make(nwb ? "w" : "b"), note = "Read the board. Assumed it's your move (use ⇄ if not).";
+  if (!g) {
+    g = make(nwb ? "b" : "w");
+    if (g) note = "Read the board. It's the opponent's move.";
+    else {
+      if (!auto) status("Couldn't read a legal position. Is the whole board visible, with nothing (a popup, your mouse) covering it?", true);
+      return false;
+    }
+  }
+  wb = nwb; game = g;
+  positionChanged(note);
+  return true;
+}
+
+// ---------------------------------------------------------------- engine --
+// One UCI driver. The engine runs in this page (Stockfish lite, a web worker)
+// or on your PC through start_web.bat (Obsidian, Stockfish, Berserk, ...).
+function localTransport(key, onLine, onError) {
+  const base = `/api/engine/${encodeURIComponent(key)}`, es = new EventSource(base + "/out");
+  let buf = [], chain = Promise.resolve(), open = false;
+  const opened = new Promise((res, rej) => {
+    es.onopen = () => { open = true; res(); };
+    es.onerror = () => { if (!open) { es.close(); rej(new Error("no stream")); } else { es.close(); onError(); } };
+  });
+  es.onmessage = e => onLine(e.data);
+  const flush = () => {
+    const body = buf.join("\n");
+    buf = [];
+    chain = chain.then(() => fetch(base + "/in", { method: "POST", headers: { "Content-Type": "text/plain", "X-Brizleo": "1" }, body })
+      .then(r => { if (!r.ok) throw new Error(r.status); })).catch(() => onError());
+  };
+  return { opened, send(c) { buf.push(c); if (buf.length === 1) queueMicrotask(flush); }, close() { es.close(); } };
+}
+
+function workerTransport(url, onLine, onError) {
+  const wk = new Worker(url);
+  wk.onmessage = e => { for (const l of String(e.data).split("\n")) if (l.trim()) onLine(l.trim()); };
+  wk.onerror = e => { e.preventDefault?.(); onError(); };
+  return { send: c => wk.postMessage(c), close: () => wk.terminate() };
+}
+
+const engine = {
+  t: null, key: null, run: 0, ready: false, local: false, name: "", options: new Set(),
+  job: null, pending: null, stopping: false, waits: [], src: null,
+  async use(key) {
+    const run = ++this.run;
+    this.close();
+    this.key = key;
+    const file = key.startsWith("file-");
+    this.local = key !== "browser" && !file;
+    engineText(this.local ? "Engine: starting it on your PC…" : "Engine: loading…");
+    renderEngines();
+    const ok = this.local ? await this.boot(() => localTransport(key, l => this.line(l), () => this.fail()), run)
+             : file ? await this.startFile(key, run)
+             : await this.startBrowser(run);
+    if (run !== this.run) return;
+    if (!ok) {
+      if (this.local || file) {
+        status(this.local ? "Couldn't start that engine, so Brizleo is using Stockfish in the page for now. Is start_web.bat still open?"
+                          : "That engine file didn't start, so Brizleo is using Stockfish 18 lite for now.", true);
+        return this.use("browser");
+      }
+      engineText("Engine: couldn't load Stockfish. Check your internet connection, then reload the page.");
+      status("Couldn't load the engine. Check your internet connection and reload. If you opened the file directly, use start_web.bat.", true);
+      return;
+    }
+    engineText(`Engine: ${this.name || "ready"}, running ${this.local ? "on your PC" : "in this page"}.` +
+      (this.options.has("MultiPV") ? "" : " It shows one move at a time, so top 3 and Imperfect mode only get its best move."));
+    renderEngines();
+    if (running) positionChanged(""); else refreshState();
+  },
+  close() {
+    if (this.t) this.t.close();
+    this.t = null; this.ready = false; this.job = null; this.stopping = false;
+    for (const w of this.waits) w.rej(new Error("closed"));
+    this.waits = [];
+  },
+  async startBrowser(run) {
+    if (!this.src) {                       // download once per visit
+      for (const base of SF) {
+        try {
+          engineText("Engine: downloading Stockfish…");
+          const js = await fetch(base + ".js").then(r => { if (!r.ok) throw new Error(r.status); return r.text(); });
+          const res = await fetch(base + ".wasm");
+          if (!res.ok || !res.body) throw new Error(res.status);
+          const rd = res.body.getReader(), parts = [];
+          let got = 0;
+          for (;;) {
+            const { done, value } = await rd.read();
+            if (done) break;
+            parts.push(value); got += value.length;
+            if (run === this.run) engineText(`Engine: downloading Stockfish… ${(got / 1048576).toFixed(1)} MB`);
+          }
+          this.src = { js: URL.createObjectURL(new Blob([js], { type: "text/javascript" })),
+                       wasm: URL.createObjectURL(new Blob(parts, { type: "application/wasm" })), remote: base + ".wasm" };
+          break;
+        } catch (e) { console.warn("engine", base, e); }
+      }
+      if (!this.src) return false;
+    }
+    for (const w of [this.src.wasm, this.src.remote]) {
+      if (run !== this.run) return false;
+      if (await this.boot(() => workerTransport(this.src.js + "#" + encodeURIComponent(w), l => this.line(l), () => this.fail()), run)) return true;
+    }
+    return false;
+  },
+  async startFile(key, run) {
+    const rec = fileEngines.find(e => e.key === key);
+    if (!rec) return false;
+    const url = URL.createObjectURL(rec.blob);
+    return this.boot(() => workerTransport(url, l => this.line(l), () => this.fail()), run);
+  },
+  async boot(make, run) {
+    try {
+      this.options = new Set(); this.name = "";
+      this.t = make();
+      if (this.t.opened) await Promise.race([this.t.opened, new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 10000))]);
+      this.send("uci"); await this.wait(l => l === "uciok", 45000);
+      if (this.local) {
+        if (this.options.has("Threads")) this.send(`setoption name Threads value ${Math.max(1, Math.floor((navigator.hardwareConcurrency || 2) / 2))}`);
+        if (this.options.has("Hash")) this.send("setoption name Hash value 128");
+      }
+      this.send("isready"); await this.wait(l => l === "readyok", 45000);
+      if (run !== this.run) return false;
+      this.ready = true;
+      this.next();
+      return true;
+    } catch (e) {
+      if (this.t) this.t.close();
+      this.t = null; this.waits = [];
+      return false;
+    }
+  },
+  fail() {
+    if (leaving) return;                   // the page is closing: its connections drop, nothing is wrong
+    for (const w of this.waits) w.rej(new Error("engine error"));
+    this.waits = [];
+    if (this.ready) {                      // it was working and stopped: use the page's engine for now
+      this.ready = false;
+      if (this.local) {
+        status("Lost the engine on your PC (was start_web.bat closed?). Using Stockfish in the page for now.", true);
+        this.use("browser");
+      }
+    }
+  },
+  send(c) { if (this.t) this.t.send(c); },
+  wait(pred, ms) {
+    return new Promise((res, rej) => {
+      const t = setTimeout(() => rej(new Error("timeout")), ms);
+      this.waits.push({ pred, res: l => { clearTimeout(t); res(l); }, rej });
+    });
+  },
+  line(l) {
+    for (const w of this.waits.slice()) if (w.pred(l)) { this.waits.splice(this.waits.indexOf(w), 1); w.res(l); }
+    if (l.startsWith("id name ")) { this.name = l.slice(8).trim(); return; }
+    if (l.startsWith("option name ")) { this.options.add(l.slice(12).split(" type ")[0]); return; }
+    if (l === "info string brizleo-engine-exited") { this.fail(); return; }
+    const j = this.job;
+    if (!j) return;
+    if (l.startsWith("info ") && l.includes(" pv ")) {
+      const t = l.split(" ");
+      if (t.includes("lowerbound") || t.includes("upperbound")) return;
+      let k = 1, cp = null, mate = null, mv = null;
+      for (let i = 0; i < t.length; i++) {
+        if (t[i] === "multipv") k = +t[i + 1];
+        else if (t[i] === "score") { if (t[i + 1] === "cp") cp = +t[i + 2]; else if (t[i + 1] === "mate") mate = +t[i + 2]; }
+        else if (t[i] === "pv") { mv = t[i + 1]; break; }
+      }
+      if (mv) j.lines[k - 1] = { mv, cp, mate };
+    } else if (l.startsWith("bestmove")) {
+      this.job = null; this.stopping = false;
+      try { j.done(j.lines.filter(Boolean)); } catch (e) { console.error(e); }
+      this.next();
+    }
+  },
+  request(r) {
+    this.pending = r;
+    if (this.job) { if (!this.stopping) { this.stopping = true; this.send("stop"); } return; }
+    this.next();
+  },
+  next() {
+    if (!this.ready || !this.pending) return;
+    const r = this.pending; this.pending = null;
+    this.job = Object.assign(r, { lines: [] });
+    this.send("setoption name MultiPV value " + r.multipv);
+    this.send("position fen " + r.fen);
+    this.send("go movetime " + r.ms);
+  },
+  cancel() {
+    this.pending = null;
+    if (this.job && !this.stopping) { this.stopping = true; this.send("stop"); }
+  },
+};
+
+// engine picker: Stockfish in the page, plus the engines on your PC when start_web.bat serves the page
+let pcEngines = null, leaving = false;
+addEventListener("pagehide", () => { leaving = true; });
+const escH = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+async function loadEngines() {
+  try {
+    const r = await fetch("/api/engines", { cache: "no-store" });
+    if (!r.ok) throw new Error(r.status);
+    pcEngines = (await r.json()).engines;
+  } catch { pcEngines = null; }
+  renderEngines();
+}
+// engines you add as a .js file (Lozza and other browser engines), kept in this browser
+let fileEngines = [];
+const idb = {
+  open() {
+    return this.p ||= new Promise((res, rej) => {
+      const r = indexedDB.open("brizleo-web", 1);
+      r.onupgradeneeded = () => r.result.createObjectStore("engines", { keyPath: "key" });
+      r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+    });
+  },
+  async run(mode, fn) {
+    const db = await this.open();
+    return new Promise((res, rej) => { const q = fn(db.transaction("engines", mode).objectStore("engines")); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
+  },
+  all() { return this.run("readonly", st => st.getAll()); },
+  put(v) { return this.run("readwrite", st => st.put(v)); },
+  del(k) { return this.run("readwrite", st => st.delete(k)); },
+};
+async function loadFileEngines() { try { fileEngines = await idb.all(); } catch { fileEngines = []; } }
+async function addEngineFile(file) {
+  if (!file) return;
+  if (file.size > 60 * 1048576) { status("That file is too big for a browser engine.", true); return; }
+  status(`Trying ${file.name}…`);
+  const blob = new Blob([await file.arrayBuffer()], { type: "text/javascript" });
+  // start it once on the side to check it really is a UCI engine, and learn its name
+  let name = null;
+  try {
+    name = await new Promise((res, rej) => {
+      let nm = "", done = false;
+      const t = workerTransport(URL.createObjectURL(blob), l => {
+        if (l.startsWith("id name ")) nm = l.slice(8).trim();
+        if (l === "uciok" && !done) { done = true; t.close(); res(nm || file.name.replace(/\.js$/i, "")); }
+      }, () => { if (!done) { done = true; t.close(); rej(new Error("crashed")); } });
+      t.send("uci");
+      setTimeout(() => { if (!done) { done = true; t.close(); rej(new Error("no answer")); } }, 15000);
+    });
+  } catch {
+    status(`${file.name} didn't answer like a chess engine. Use a UCI engine made for browsers (a .js file that runs in a web worker).`, true);
+    return;
+  }
+  const rec = { key: "file-" + Date.now().toString(36), name, blob, file: file.name, size: file.size };
+  try { await idb.put(rec); } catch { status("Couldn't save the engine in this browser (private window?). It works until you close the tab.", true); }
+  fileEngines.push(rec);
+  S.engine = rec.key; saveS();
+  status(`Added ${name}.`);
+  engine.use(rec.key);
+}
+async function removeEngineFile(key) {
+  try { await idb.del(key); } catch {}
+  fileEngines = fileEngines.filter(e => e.key !== key);
+  if (S.engine === key) { S.engine = "browser"; saveS(); }
+  if (engine.key === key) engine.use("browser"); else renderEngines();
+}
+
+function renderEngines() {
+  const rows = [{ key: "browser", name: "Stockfish 18 lite", note: "in this page" }]
+    .concat(fileEngines.map(e => ({ key: e.key, name: e.name, note: "in this page, added by you", x: true })))
+    .concat((pcEngines || []).filter(e => e.ok).map(e => ({ key: e.key, name: e.name, note: "on your PC, full strength" })));
+  const on = engine.key || S.engine;
+  E.engines.innerHTML = rows.map(r => `<div class="engrow"><button class="eng" data-e="${escH(r.key)}" aria-pressed="${on === r.key}"><b>${escH(r.name)}</b><span>${escH(r.note)}</span></button>` +
+    (r.x ? `<button class="engx" data-x="${escH(r.key)}" title="Remove ${escH(r.name)}" aria-label="Remove ${escH(r.name)}">✕</button>` : "") + `</div>`).join("");
+  const missing = (pcEngines || []).filter(e => !e.ok && /^https:\/\//.test(e.url || ""));
+  E.engmore.innerHTML = 'Add a browser engine: download a .js engine like <a href="https://github.com/op12no2/lozza/releases" target="_blank" rel="noopener">Lozza</a> (get lozza.js from its latest release), then click Add engine file. ' + (!pcEngines
+    ? "On Windows, engines on your PC like Obsidian also show up when you open Brizleo Web with start_web.bat."
+    : (missing.length ? "Get more: " + missing.map(e => `<a href="${escH(e.url)}" target="_blank" rel="noopener">${escH(e.name)}</a>`).join(" · ") + ". " : "") +
+      "Put engines in the Brizleo engines folder, then click Refresh.");
+  E.refresh.hidden = !pcEngines;
+}
+E.engines.addEventListener("click", e => {
+  const x = e.target.closest("[data-x]");
+  if (x) { removeEngineFile(x.dataset.x); return; }
+  const b = e.target.closest("[data-e]");
+  if (!b || (b.dataset.e === engine.key && (engine.ready || engine.t))) return;
+  S.engine = b.dataset.e; saveS(); renderEngines();
+  engine.use(S.engine);
+});
+E.refresh.onclick = () => loadEngines();
+E.addeng.onclick = () => E.engfile.click();
+E.engfile.onchange = () => { addEngineFile(E.engfile.files[0]); E.engfile.value = ""; };
+const engineText = t => { E.engine.textContent = t; };
+
+const mateScore = m => m > 0 ? 100000 - m : -100000 - m;
+const winShare = cp => 1 / (1 + 10 ** (-Math.max(-2000, Math.min(2000, cp)) / 400));
+function rng(seed) {
+  let h = 1779033703 ^ seed.length;
+  for (let i = 0; i < seed.length; i++) { h = Math.imul(h ^ seed.charCodeAt(i), 3432918353); h = (h << 13) | (h >>> 19); }
+  let a = h >>> 0;
+  return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+function pickImperfect(scores, intensity, seed) {
+  if (intensity <= 0 || scores.length < 2) return 0;
+  const r = rng(seed);
+  if (r() >= intensity) return 0;
+  const best = scores[0], maxLoss = 40 + 460 * intensity;
+  const c = scores.map((s, i) => i).filter(i => i > 0 && best - scores[i] <= maxLoss);
+  if (!c.length) return 0;
+  const w = c.map(i => 1 + 3 * intensity * (best - scores[i]) / maxLoss);
+  let x = r() * w.reduce((a, b) => a + b, 0);
+  for (let k = 0; k < c.length; k++) { x -= w[k]; if (x <= 0) return c[k]; }
+  return c[c.length - 1];
+}
+
+function requestAnalysis() {
+  const imperfect = S.imperfect && S.intensity > 0, fen = game.fen(), g0 = gen, stm = game.turn, me = you();
+  engine.request({
+    fen, multipv: imperfect ? 8 : (S.top3 ? 3 : 1), ms: Math.round(S.think * 1000),
+    done: raw => {
+      if (g0 !== gen || !running) return;
+      const g = new Game(fen), sign = stm === me ? 1 : -1;
+      let ls = raw.map(L => {
+        const mv = g.move({ from: L.mv.slice(0, 2), to: L.mv.slice(2, 4), promotion: L.mv[4] });
+        if (!mv) return null;
+        g.pop(); g.history.pop(); g.keys.pop();
+        const mateY = L.mate == null ? null : sign * L.mate, cp = L.cp ?? 0;
+        const ev = mateY != null ? (mateY > 0 ? `M${mateY}` : `-M${-mateY}`) : (sign * cp >= 0 ? "+" : "") + (sign * cp / 100).toFixed(1);
+        return { from: mv.from, to: mv.to, san: mv.san, ev, cp: mateY != null ? mateScore(mateY) : sign * cp,
+                 cpStm: L.mate != null ? mateScore(L.mate) : cp };
+      }).filter(Boolean);
+      if (!ls.length) return;
+      if (imperfect) ls = [ls[Math.min(pickImperfect(ls.map(l => l.cpStm), S.intensity / 100, fen + "|" + S.intensity), ls.length - 1)]];
+      lines = ls; imperfectShown = imperfect;
+      showAnalysis();
+      drawAll();
+    },
+  });
+}
+
+// ------------------------------------------------------------------ card --
+function glyphFor(san) {
+  if (!san || san === "—" || san === "…") return "";
+  const c = san[0];
+  return c === "O" ? GLYPH.k : "KQRBN".includes(c) ? GLYPH[c.toLowerCase()] : GLYPH.p;
+}
+let evFrac = null;
+function setCard(cap, move, sub, ev = "", frac = "keep", alt = "") {
+  E.cap.textContent = cap;
+  E.glyph.textContent = glyphFor(move);
+  E.move.textContent = move;
+  E.move.parentElement.classList.toggle("idle", move === "—" || move === "…");
+  E.evt.textContent = ev;
+  E.sub.textContent = sub;
+  E.alt.innerHTML = alt;
+  if (frac !== "keep") evFrac = frac;
+  E.evfill.style.height = (evFrac == null ? 50 : evFrac * 100) + "%";
+  E.evfill.style.background = evFrac == null ? "var(--dim)" : "var(--accent)";
+}
+function showPosition() {
+  const youName = wb ? "White" : "Black", out = game.outcome();
+  if (out) {
+    setCard("Game over", out.winner == null ? "Draw" : out.winner === you() ? "You won" : "You lost", out.reason, "", null);
+    E.move.parentElement.classList.remove("idle");
+    E.glyph.textContent = "";
+  } else if (!running) setCard("Best move", "—", setupText() || `You play ${youName}`);
+  else if (mine()) setCard("Best move", "…", `Your move · ${youName}`);
+  else if (S.both) setCard("Opponent's best", "…", "Opponent's move");
+  else setCard("Waiting", "—", `Opponent's move · you play ${youName}`);
+  showOpening();
+}
+function showAnalysis() {
+  const best = lines[0], m = mine(), youName = wb ? "White" : "Black";
+  const esc = s => s.replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
+  const alt = S.top3 && !imperfectShown ? lines.slice(1).map((l, i) => `${i + 2}. <b>${esc(l.san)}</b> ${esc(l.ev)}`).join(" &nbsp;·&nbsp; ") : "";
+  const cap = imperfectShown ? (m ? "Suggested move" : "Opponent's move") : (m ? "Best move" : "Opponent's best");
+  const sub = (m ? `Your move · ${youName}` : "Opponent's move") + (imperfectShown ? ` · imperfect ${S.intensity}%` : "");
+  setCard(cap, best.san, sub, best.ev, winShare(best.cp), alt);
+}
+function showOpening() {
+  E.open.textContent = lastOpening || "No opening yet";
+  E.open.classList.toggle("dim", !lastOpening);
+}
+
+function drawArrow(x, x0, y0, x1, y1, sq, color, alpha) {
+  const ang = Math.atan2(y1 - y0, x1 - x0), head = sq * 0.42, w = sq * 0.17;
+  const bx = x1 - Math.cos(ang) * head, by = y1 - Math.sin(ang) * head, px = -Math.sin(ang), py = Math.cos(ang);
+  x.save(); x.globalAlpha = alpha; x.strokeStyle = x.fillStyle = color; x.lineWidth = w; x.lineCap = "round";
+  x.beginPath(); x.moveTo(x0, y0); x.lineTo(bx, by); x.stroke();
+  x.beginPath(); x.moveTo(x1, y1); x.lineTo(bx + px * head * 0.55, by + py * head * 0.55); x.lineTo(bx - px * head * 0.55, by - py * head * 0.55);
+  x.closePath(); x.fill(); x.restore();
+}
+const shownLines = () => !lines || !S.arrow ? [] : lines.slice(0, S.top3 && !imperfectShown ? 3 : 1);
+function lineColors() {          // best move first; the others never share its colour
+  const best = arrowColor(), far = c => { const d = Math.abs(hue(c) - hue(best)); return Math.min(d, 1 - d) > 0.08; };
+  return [best, ...["#f2a31b", "#3b8fe3", "#19c45c", "#b36bff"].filter(far).slice(0, 2)];
+}
+
+function drawBoard(cv, g, w, ls) {
+  const N = Math.max(64, Math.round((cv.clientWidth || 190) * (window.devicePixelRatio || 1)));
+  if (cv.width !== N) { cv.width = N; cv.height = N; }
+  const x = cv.getContext("2d"), sq = N / 8;
+  const light = mix("#eeeeee", P.ACCENT, 0.18), dark = mix(P.ACCENT, "#1a1a1a", 0.45), cols = lineColors(), ac = cols[0];
+  const hl = ls && ls[0] ? [ls[0].from, ls[0].to] : [];
+  for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
+    const [f, rk] = screenToSquare(r, c, w), s = rk * 8 + f;
+    let col = (f + rk) % 2 ? light : dark;
+    if (hl.includes(s)) col = mix(col, ac, 0.5);
+    x.fillStyle = col; x.fillRect(c * sq, r * sq, sq + 0.5, sq + 0.5);
+  }
+  x.font = `${sq * 0.86}px "Segoe UI Symbol","Noto Sans Symbols 2","DejaVu Sans",sans-serif`;
+  x.textAlign = "center"; x.textBaseline = "middle"; x.lineJoin = "round"; x.lineWidth = Math.max(1, sq * 0.1);
+  g.b.forEach((p, s) => {
+    if (!p) return;
+    const [r, c] = squareToScreen(s & 7, s >> 3, w), white = isW(p), gl = GLYPH[p.toLowerCase()];
+    const cx = (c + 0.5) * sq, cy = (r + 0.54) * sq;
+    x.strokeStyle = white ? "#161616" : "#c9c9c9"; x.strokeText(gl, cx, cy);
+    x.fillStyle = white ? "#fafafa" : "#1c1c1f"; x.fillText(gl, cx, cy);
+  });
+  if (ls) {
+    const ctr = s => { const [r, c] = squareToScreen(s & 7, s >> 3, w); return [(c + 0.5) * sq, (r + 0.5) * sq]; };
+    ls.map((l, i) => [l, i]).reverse().forEach(([l, i]) => drawArrow(x, ...ctr(l.from), ...ctr(l.to), sq, cols[i], i ? 0.75 : 0.9));
+  }
+}
+
+// ------------------------------------------------------------ capturing --
+let stream = null, procTrack = null, frame = null, sharing = false, picking = false, drag = null;
+function source() {
+  if (frame) return { el: frame, w: frame.displayWidth, h: frame.displayHeight };
+  const v = E.vid;
+  if (v.readyState >= 2 && v.videoWidth) return { el: v, w: v.videoWidth, h: v.videoHeight };
+  return null;
+}
+async function startShare() {
+  if (!navigator.mediaDevices?.getDisplayMedia) {
+    status("Screen sharing isn't available here. Use Chrome or Edge on a computer, opened from Start Brizleo Web.bat.", true);
+    return;
+  }
+  try {
+    stream = await navigator.mediaDevices.getDisplayMedia({
+      video: { frameRate: { ideal: 12, max: 15 }, displaySurface: "browser" }, audio: false,
+      selfBrowserSurface: "exclude", surfaceSwitching: "include", preferCurrentTab: false, monitorTypeSurfaces: "include",
+    });
+  } catch (e) {
+    if (e.name !== "NotAllowedError") status("Couldn't start sharing: " + e.message, true);
+    return;
+  }
+  const track = stream.getVideoTracks()[0];
+  track.addEventListener("ended", stopShare);
+  E.vid.srcObject = stream;
+  E.vid.play().catch(() => {});
+  if ("MediaStreamTrackProcessor" in window) {
+    procTrack = track.clone();
+    (async t => {
+      try {
+        const rd = new MediaStreamTrackProcessor({ track: t }).readable.getReader();
+        for (;;) {
+          const { done, value } = await rd.read();
+          if (done) break;
+          if (frame) frame.close();
+          frame = value;
+        }
+      } catch {}
+    })(procTrack);
+  }
+  sharing = true;
+  picking = !region;
+  E.vid.addEventListener("loadedmetadata", () => { sizeOverlay(); drawAll(); }, { once: true });
+  refreshState();
+  status(region ? "Sharing. Check that the grid sits on the board's squares; if not, click Select board."
+                : "Sharing. Now drag a box around the board.");
+}
+function stopShare() {
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  if (procTrack) procTrack.stop();
+  if (frame) { frame.close(); frame = null; }
+  stream = procTrack = null;
+  E.vid.srcObject = null;
+  sharing = false; picking = false;
+  if (running) setRunning(false);
+  refreshState();
+  status("Stopped sharing.");
+}
+
+const work = document.createElement("canvas");
+work.width = work.height = 8 * SQ;
+const wctx = work.getContext("2d", { willReadFrequently: true });
+function liveRegion(s) {
+  if (!region) return null;
+  if (region.fw === s.w && region.fh === s.h) return region;
+  const kx = s.w / region.fw, ky = s.h / region.fh;
+  return { x: region.x * kx, y: region.y * ky, w: region.w * kx, h: region.h * ky };
+}
+function grabBoard() {
+  const s = source(), r = s && liveRegion(s);
+  if (!r) return null;
+  wctx.imageSmoothingEnabled = true; wctx.imageSmoothingQuality = "high";
+  wctx.drawImage(s.el, r.x, r.y, r.w, r.h, 0, 0, 8 * SQ, 8 * SQ);
+  return wctx.getImageData(0, 0, 8 * SQ, 8 * SQ).data;
+}
+function snapSelection(sel) {
+  const s = source();
+  const m = Math.round(0.1 * Math.max(sel.w, sel.h));
+  const ax = Math.max(0, Math.round(sel.x - m)), ay = Math.max(0, Math.round(sel.y - m));
+  const bx = Math.min(s.w, Math.round(sel.x + sel.w + m)), by = Math.min(s.h, Math.round(sel.y + sel.h + m));
+  const c = document.createElement("canvas");
+  c.width = bx - ax; c.height = by - ay;
+  const cx = c.getContext("2d", { willReadFrequently: true });
+  cx.drawImage(s.el, ax, ay, c.width, c.height, 0, 0, c.width, c.height);
+  const [nx, ny, nw, nh] = refineGrid(cx.getImageData(0, 0, c.width, c.height).data, c.width, c.height,
+    [sel.x - ax, sel.y - ay, sel.w, sel.h]);
+  return { x: ax + nx, y: ay + ny, w: nw, h: nh, fw: s.w, fh: s.h };
+}
+
+// preview overlay: selection, grid and arrows on top of the shared picture
+function viewMap() {
+  const s = source();
+  if (!s) return null;
+  const W = E.ov.clientWidth, H = E.ov.clientHeight, k = Math.min(W / s.w, H / s.h);
+  return { s, k, ox: (W - s.w * k) / 2, oy: (H - s.h * k) / 2 };
+}
+function sizeOverlay() {
+  const d = window.devicePixelRatio || 1, W = Math.round(E.ov.clientWidth * d), H = Math.round(E.ov.clientHeight * d);
+  if (E.ov.width !== W || E.ov.height !== H) { E.ov.width = W; E.ov.height = H; }
+}
+function drawOverlay() {
+  const x = E.ov.getContext("2d"), d = window.devicePixelRatio || 1;
+  x.setTransform(1, 0, 0, 1, 0, 0);
+  x.clearRect(0, 0, E.ov.width, E.ov.height);
+  const vm = viewMap();
+  if (!vm || !sharing) return;
+  x.setTransform(d, 0, 0, d, 0, 0);
+  const box = drag || liveRegion(vm.s);
+  if (!box) return;
+  const X = vm.ox + box.x * vm.k, Y = vm.oy + box.y * vm.k, W = box.w * vm.k, H = box.h * vm.k;
+  x.fillStyle = "rgba(0,0,0,.38)";
+  x.beginPath(); x.rect(0, 0, E.ov.clientWidth, E.ov.clientHeight); x.rect(X, Y + H, W, -H); x.fill("evenodd");
+  x.strokeStyle = P.ACCENT; x.lineWidth = 2; x.strokeRect(X, Y, W, H);
+  if (drag) return;
+  x.strokeStyle = "rgba(255,210,63,.55)"; x.lineWidth = 1;
+  for (let i = 1; i < 8; i++) {
+    x.beginPath(); x.moveTo(X + W * i / 8, Y); x.lineTo(X + W * i / 8, Y + H); x.stroke();
+    x.beginPath(); x.moveTo(X, Y + H * i / 8); x.lineTo(X + W, Y + H * i / 8); x.stroke();
+  }
+  const ls = shownLines(), sq = Math.min(W, H) / 8;
+  const ctr = s => { const [r, c] = squareToScreen(s & 7, s >> 3, wb); return [X + (c + 0.5) * W / 8, Y + (r + 0.5) * H / 8]; };
+  const cols = lineColors();
+  ls.map((l, i) => [l, i]).reverse().forEach(([l, i]) => drawArrow(x, ...ctr(l.from), ...ctr(l.to), sq, cols[i], i ? 0.75 : 0.9));
+}
+function toFrame(e) {
+  const vm = viewMap(), b = E.ov.getBoundingClientRect();
+  return [Math.max(0, Math.min(vm.s.w, (e.clientX - b.left - vm.ox) / vm.k)), Math.max(0, Math.min(vm.s.h, (e.clientY - b.top - vm.oy) / vm.k))];
+}
+E.ov.addEventListener("pointerdown", e => {
+  if (!picking || !viewMap()) return;
+  E.ov.setPointerCapture(e.pointerId);
+  const [x0, y0] = toFrame(e);
+  drag = { x0, y0, x: x0, y: y0, w: 0, h: 0 };
+});
+E.ov.addEventListener("pointermove", e => {
+  if (!drag) return;
+  const [x1, y1] = toFrame(e);
+  Object.assign(drag, { x: Math.min(drag.x0, x1), y: Math.min(drag.y0, y1), w: Math.abs(x1 - drag.x0), h: Math.abs(y1 - drag.y0) });
+  drawOverlay();
+});
+E.ov.addEventListener("pointerup", () => {
+  if (!drag) return;
+  const sel = drag;
+  drag = null;
+  if (sel.w < 40 || sel.h < 40) { drawOverlay(); status("That box is too small. Drag from one corner of the board to the opposite corner."); return; }
+  region = snapSelection(sel);
+  store("region", region);
+  picking = false;
+  let note = "Board area saved. Check that the yellow grid lines up with the squares.";
+  if (Math.abs(region.w - region.h) > 0.05 * Math.max(region.w, region.h)) note += " (The box isn't square. If the grid looks off, select again.)";
+  if (!reader) note += " Next: show the starting position and click Calibrate.";
+  prev = null; stable = 0;
+  refreshState();
+  status(note);
+});
+
+// ---------------------------------------------------------------- ticker --
+let ticker = null;
+try {   // a worker's timer keeps going while this tab is in the background
+  ticker = new Worker(URL.createObjectURL(new Blob(["let t=0;onmessage=e=>{clearInterval(t);if(e.data>0)t=setInterval(()=>postMessage(0),e.data)}"], { type: "text/javascript" })));
+  ticker.onmessage = tick;
+} catch { ticker = null; }
+let intervalId = 0;
+function setTicking(on) {
+  if (ticker) ticker.postMessage(on ? POLL_MS : 0);
+  else { clearInterval(intervalId); if (on) intervalId = setInterval(tick, POLL_MS); }
+}
+
+// -------------------------------------------------------------- controls --
+function setupText() {
+  if (!sharing) return "Share your chess tab to begin";
+  if (!region) return "Drag a box around the board";
+  if (!reader) return "Show the starting position, then Calibrate";
+  return "";
+}
+function setRunning(on) {
+  if (on) {
+    const need = setupText();
+    if (need) { status(need + " first.", true); return; }
+  }
+  running = on;
+  setTicking(on);
+  if (on) {
+    startedOnce = true; fresh = true; unmatchedSince = null; resyncTried = false; prev = null; stable = 0;
+    status(engine.ready ? "Live. Play your moves; Brizleo follows the board." : "Live. The engine is still loading, moves will show as soon as it's ready.");
+  } else {
+    engine.cancel(); lines = null;
+    status("Paused.");
+  }
+  refreshState();
+  showPosition();
+  drawAll();
+}
+function refreshState() {
+  const ready = sharing && region && reader;
+  E.view.hidden = !sharing; E.empty.hidden = sharing;
+  E.share.hidden = E.select.hidden = E.calib.hidden = !sharing;
+  E.select.classList.toggle("primary", picking);
+  E.calib.classList.toggle("primary", !!(sharing && region && !reader));
+  E.view.classList.toggle("pick", picking);
+  E.hint.hidden = !picking;
+  E.hint.textContent = "Drag a box around the board";
+  const steps = [["Share", sharing], ["Board", !!region && sharing], ["Calibrate", !!reader]];
+  const cur = steps.findIndex(s => !s[1]);
+  E.steps.innerHTML = steps.map(([n, ok], i) => `<span class="step ${ok ? "done" : i === cur ? "on" : ""}">${ok ? "✓" : i + 1} ${n}</span>`).join("");
+  E.start.innerHTML = running ? "❚❚&nbsp; Pause" : "▶&nbsp; Start";
+  E.start.classList.toggle("primary", !running);
+  E.start.classList.toggle("stop", running);
+  E.read.disabled = E.swap.disabled = !ready;
+  E.pill.className = "pill" + (running ? " live" : "");
+  E.pilltx.textContent = !ready ? "Setup" : running ? "Live" : startedOnce ? "Paused" : "Ready";
+  E.pill.querySelector("i").style.background = !ready ? "var(--amber)" : running ? "var(--accent)" : "var(--muted)";
+  if (!running) showPosition();
+  requestAnimationFrame(() => { sizeOverlay(); drawOverlay(); });
+}
+function status(t, err = false) { E.status.textContent = t; E.status.classList.toggle("err", err); }
+function drawAll() {
+  drawBoard(E.mini, game, wb, running ? shownLines() : null);
+  drawOverlay();
+}
+
+E.share.onclick = stopShare;
+E.share2.onclick = startShare;
+E.select.onclick = () => { picking = !picking; refreshState(); status(picking ? "Drag a box from one corner of the board to the opposite corner." : ""); };
+E.calib.onclick = () => {
+  const data = grabBoard();
+  if (!data) { status((setupText() || "Wait for the shared picture to appear") + " first.", true); return; }
+  try { cal = calibrate(data); }
+  catch (e) { if (e instanceof CalibrationError) { status(e.message, true); return; } throw e; }
+  store("calibration", cal);
+  reader = new BoardReader(cal); wb = cal.whiteBottom; game = new Game(); lastOpening = null; prev = null; stable = 0;
+  refreshState();
+  positionChanged(`Calibrated! You're playing ${wb ? "White" : "Black"}. Click Start.`);
+};
+E.start.onclick = () => setRunning(!running);
+E.read.onclick = () => { const d = grabBoard(); if (d && reader) { resync(d, false); prev = null; stable = 0; } };
+E.swap.onclick = () => {
+  const p = game.fen().split(" ");
+  p[1] = p[1] === "w" ? "b" : "w"; p[3] = "-";
+  const g = new Game(p.join(" "));
+  if (g.valid()) { g.fromStart = false; game = g; positionChanged("Turn swapped."); }
+  else status("Can't swap: that side would be in check.", true);
+};
+document.addEventListener("keydown", e => {
+  if (e.target.closest("input, button") || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === " ") { e.preventDefault(); setRunning(!running); }
+  else if (e.key === "r" || e.key === "R") E.read.click();
+});
+
+// settings
+const bind = (id, key, fmt) => {
+  const el = E[id], isBox = el.type === "checkbox";
+  const show = () => { if (fmt) E["v-" + id.slice(2)].textContent = fmt(S[key]); };
+  if (isBox) el.checked = !!S[key]; else el.value = S[key];
+  show();
+  el.addEventListener(isBox ? "change" : "input", () => {
+    S[key] = isBox ? el.checked : +el.value;
+    saveS(); show();
+    if (isBox || key === "intensity") positionChanged(""); else if (running && lines) requestAnalysis();
+  });
+};
+bind("o-arrow", "arrow"); bind("o-top3", "top3"); bind("o-both", "both"); bind("o-imp", "imperfect");
+bind("o-think", "think", v => v.toFixed(1) + " s");
+bind("o-int", "intensity", v => v + "%");
+
+// ---------------------------------------------------------------- pop out --
+let pip = null;
+function syncPip() { if (pip) pip.document.documentElement.setAttribute("style", document.documentElement.getAttribute("style") || ""); }
+E.pop.onclick = async () => {
+  if (pip) { pip.close(); return; }
+  if (!("documentPictureInPicture" in window)) { status("Pop out needs Chrome or Edge, version 116 or newer.", true); return; }
+  try { pip = await documentPictureInPicture.requestWindow({ width: 340, height: 430 }); }
+  catch (e) { status("Couldn't open the pop-out window: " + e.message, true); return; }
+  for (const s of document.querySelectorAll("style")) pip.document.head.append(s.cloneNode(true));
+  pip.document.title = "Brizleo";
+  syncPip();
+  pip.document.body.classList.add("pip");
+  pip.document.body.append(E.card);
+  E.pop.textContent = "Pop in";
+  pip.addEventListener("resize", () => drawBoard(E.mini, game, wb, running ? shownLines() : null));
+  pip.addEventListener("pagehide", () => {
+    E.cardHome.append(E.card); pip = null; E.pop.textContent = "Pop out";
+    requestAnimationFrame(drawAll);
+  });
+  requestAnimationFrame(drawAll);
+};
+
+// ---------------------------------------------------------------- gate --
+// the site opens on a single "Chess?" button; clicking it opens Brizleo
+{
+  const gate = $("gate"), go = $("go");
+  go.focus();
+  go.onclick = () => {
+    gate.classList.add("gone");
+    document.body.classList.remove("gated");
+    setTimeout(() => gate.remove(), 400);
+    requestAnimationFrame(() => { renderHeader(true); drawAll(); E.share2.focus({ preventScroll: true }); });
+  };
+}
+
+// ------------------------------------------------------------------- boot --
+new ResizeObserver(() => { sizeOverlay(); drawOverlay(); }).observe(E.ov);
+addEventListener("resize", () => requestAnimationFrame(drawAll));
+{   // example board for the empty state
+  const g = new Game("r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/3P1N2/PPP2PPP/RNBQK2R w KQkq - 3 5");
+  const drawDemo = () => drawBoard(E.demo, g, true, [{ from: sqIndex("e1"), to: sqIndex("g1") }, { from: sqIndex("c2"), to: sqIndex("c3") }]);
+  drawDemo();
+  addEventListener("resize", drawDemo);
+  document.fonts?.ready.then(drawDemo);
+  E.themes.addEventListener("click", () => requestAnimationFrame(drawDemo));
+}
+E.support.textContent = !navigator.mediaDevices?.getDisplayMedia
+  ? "This browser can't share a tab. Use Chrome or Edge on a computer."
+  : !("documentPictureInPicture" in window) ? "Pop out works in Chrome and Edge." : "";
+applyTheme();
+refreshState();
+showPosition();
+status(cal ? "Welcome back. Share your chess tab to begin; your calibration is saved." : "Share your chess tab to begin.");
+setInterval(() => { if (S.theme === "auto" && (season() || "classic") !== TH) applyTheme(); }, 30 * 60 * 1000);
+Promise.all([loadEngines(), loadFileEngines()]).then(() => {
+  const ok = S.engine === "browser" || fileEngines.some(e => e.key === S.engine) || (pcEngines || []).some(e => e.key === S.engine && e.ok);
+  engine.use(ok ? S.engine : "browser");      // your choice stays saved for when it's available again
+});
+loadFullBook();
+window.brizleo = { state: () => ({ fen: game.fen(), wb, running, lines, lastOpening, region, sharing, ready: engine.ready }), engine };
+}
+</script>
+</body>
+</html>
